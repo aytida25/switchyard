@@ -1,4 +1,4 @@
-import { LENGTH,stageAt,railX,section,crossing,trainX,createRun } from './simulation.mjs';
+import { LENGTH,stageAt,railX,section,crossing,trainX,createRun,opponent,incomingPose } from './simulation.mjs';
 
 /** 2D renderer. A future Three.js renderer can implement this same interface. */
 export function createCanvasRenderer(canvas) {
@@ -129,15 +129,13 @@ function engine(px,py,w,h,angle,enemy=false,wagon=false){
  }ctx.restore();
 }
 function hazard(i,part){
- if(!part.hazard)return;const side=part.hazard,[x,y]=pt(railX(part.check,side,part),i*LENGTH+part.check),w=sx*1.88,h=sy*2.5;
- if(part.kind==='stalled'){engine(x,y,w*.78,Math.max(h,22),0,true);return}
- if(part.kind==='broken'){
-  round(x-w*.66,y-h*.56,w*1.32,h*1.16,3,'#253b31','#273e31',1);
-  for(const k of [-1,1]){line(x+k*w*.31,y-h*.60,x+k*w*.38,y-h*.20,'#bfc5a4',Math.max(1.5,sx*.105));line(x+k*w*.31,y+h*.60,x+k*w*.23,y+h*.20,'#a0a791',Math.max(1.5,sx*.105))}
- } else{
-  for(const k of [-.32,.32]){const bw=w*.51,bh=Math.max(8,h*.75);round(x+k*w-bw/2,y-bh/2,bw,bh,2,'#97703f','#e0b76d',1.1);line(x+k*w-bw*.40,y-bh*.40,x+k*w+bw*.4,y+bh*.4,'#5c4834',Math.max(1,w*.07));}
+ const t=opponent(run,part);if(!t)return;
+ for(let j=0;j<=t.cars;j++){
+  const z=t.d+j*3.2,pos=incomingPose(run,part,z),[x,y]=pt(pos.x,z);
+  if(y<-75||y>H+75)continue;
+  const dx=(incomingPose(run,part,z+.12).x-incomingPose(run,part,z-.12).x)*sx;
+  engine(x,y,Math.max(12,sx*1.5),Math.max(20,sy*3.3),Math.PI+Math.atan2(dx,.24*sy),true,j>0);
  }
- const by=y-h*.78;round(x-w*.66,by-3,w*1.32,Math.max(5,sy*.42),2,'#d45d49','#f3b172',1);for(let k=-2;k<=2;k++){const xx=x+k*w*.24;line(xx-2,by+1,xx+2,by-2,'#ffe2a1',Math.max(1,sx*.08))}
 }
 function cargoBadge(x,y,text,r){circle(x,y,r*1.4,'#f5cf6933');ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);round(-r*.65,-r*.65,r*1.3,r*1.3,r*.22,'#f7ce66','#fff0b7',1.4);ctx.restore();label(text,x,y,Math.max(9,r*.88),'#523d25')}
 function timedCrossing(i,part){

@@ -41,3 +41,10 @@ h1,h2,p{margin:0}h1{font-weight:1000;font-size:clamp(43px,9vw,65px);line-height:
 #game[data-renderer="3D"] .overlay{background:linear-gradient(#102b2518,#102b2570);backdrop-filter:blur(1px)}
 #game[data-renderer="3D"] .start-card{background:linear-gradient(155deg,#203b31f4,#102b26f7)}
 @media(max-width:360px){.tools{gap:4px}.icon-button{width:33px;height:33px}}
+.camera-button{grid-template-rows:19px 10px;gap:0;align-content:center}
+.camera-button small{font-size:8px;font-weight:850;line-height:1;letter-spacing:.02em}
+.camera-setting{background:transparent;color:#cfe2c2;border:1px solid #69866a;border-radius:8px;padding:5px 10px;margin-top:12px;text-transform:capitalize;font-size:12px;box-shadow:none}
+.camera-setting b{color:#ffdc82}
+.start-card .sub{margin-top:9px}
+@media(orientation:landscape) and (max-height:500px){.camera-setting{margin-top:6px}}
+@media(max-height:650px) and (orientation:portrait){.start-card{padding-top:16px;padding-bottom:16px}.mini-logo{width:54px;height:54px}.mini-logo svg{width:44px;height:44px}.instruction{margin:12px 0}.primary{min-height:44px}}

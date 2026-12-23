@@ -8,8 +8,10 @@ test('3D game runs in desktop Chromium and controls respond',async({page})=>{
  await page.getByRole('button',{name:'Play',exact:true}).click();
  await page.keyboard.press('ArrowRight');
  await expect(page.locator('.next-signal')).toContainText('RIGHT');
- await page.getByRole('button',{name:'Use steady camera'}).click();
- await expect(page.getByRole('button',{name:'Use cinematic camera'})).toBeVisible();
+ await page.getByRole('button',{name:'Camera: dynamic. Change camera mode'}).click();
+ await expect(page.getByRole('button',{name:'Camera: cinematic. Change camera mode'})).toBeVisible();
+ await page.getByRole('button',{name:'Camera: cinematic. Change camera mode'}).click();
+ await expect(page.getByRole('button',{name:'Camera: steady. Change camera mode'})).toBeVisible();
  await page.screenshot({path:'test-results/desktop-play.png'});
  await page.getByRole('button',{name:'Pause game'}).click();
  await expect(page.getByRole('heading',{name:'Paused'})).toBeVisible();

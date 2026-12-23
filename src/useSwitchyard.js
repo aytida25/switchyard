@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {createGameController,initialSnapshot} from './controller.mjs';
 import {createPreferredRenderer} from './preferredRenderer.mjs';
-function getCamera(){try{return localStorage.getItem('switchyard-camera')!=='steady'}catch{return true}}
+function getCamera(){try{const v=localStorage.getItem('switchyard-rail-camera');return ['steady','dynamic','cinematic'].includes(v)?v:'dynamic'}catch{return 'dynamic'}}
 export function useSwitchyard(){
  const canvasRef=useRef(null),controller=useRef(null),cameraRef=useRef(getCamera());
  const [state,setState]=useState(initialSnapshot);
@@ -12,6 +12,6 @@ export function useSwitchyard(){
   controller.current=instance;
   return ()=>{instance.dispose();controller.current=null};
  },[]);
- function toggleCamera(){const next=!cameraRef.current;cameraRef.current=next;setCinematic(next);try{localStorage.setItem('switchyard-camera',next?'cinematic':'steady')}catch{}}
+ function toggleCamera(){const modes=['dynamic','cinematic','steady'],next=modes[(modes.indexOf(cameraRef.current)+1)%modes.length];cameraRef.current=next;setCinematic(next);try{localStorage.setItem('switchyard-rail-camera',next)}catch{}}
  return {canvasRef,state,cinematic,rendererMode,toggleCamera,start:()=>controller.current?.start(),menu:()=>controller.current?.menu(),switchTrack:()=>controller.current?.action(),pause:()=>controller.current?.pause(),toggleSound:()=>controller.current?.toggleSound()};
 }

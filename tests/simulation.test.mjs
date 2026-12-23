@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRun,section,choose,step,trainX,railX,START_SPEED,speedForProgress,pace,LENGTH,stageAt,crossing} from '../src/simulation.mjs';
+import {createRun,section,choose,step,trainX,railX,START_SPEED,speedForProgress,pace,LENGTH,stageAt,crossing,railY,trainY,opponent,incomingPose} from '../src/simulation.mjs';
 
 test('50,000 sections preserve a safe branch, valid geometry, and distinct shapes',()=>{
  const shapes=new Set();
@@ -42,4 +42,24 @@ test('endless route, rotating districts and speed beyond 3x',()=>{
  }
  assert.equal(stageAt(10).name,'Freight yard');assert.equal(stageAt(20).name,'Snow pass');assert.equal(stageAt(30).name,'Neon city');
  assert.equal(pace(START_SPEED*4.5).label,'4.5×');
+});
+test('oncoming train follows connected rails continuously across boundaries',()=>{
+ const s=createRun(1),p=section(1,0),a=opponent(s,p);assert(a.d>s.d);step(s,.05);assert(opponent(s,p).d<a.d);
+ for(let i=1;i<100;i++){
+  const a=incomingPose(s,p,i*LENGTH-.0001),b=incomingPose(s,p,i*LENGTH+.0001);
+  assert(Math.abs(a.x-b.x)<.001);assert(Math.abs(a.y-b.y)<.001);
+ }
+ while(!s.dead&&s.d<20)step(s,.03);assert(s.dead&&s.reason==='Oncoming train');assert(s.d<section(1,0).check);
+});
+test('bridge branch has elevation and flat joins; player and opponent follow the same grade',()=>{
+ let count=0;
+ for(let i=6;i<300;i++){const p=section(1,i);if(!p.high)continue;count++;assert.equal(railY(p.check,p.high,p),2.4);assert.equal(railY(p.check,-p.high,p),0);assert.equal(railY(0,p.high,p),0);assert.equal(railY(LENGTH,p.high,p),0);
+ const s=createRun(1);s.d=i*LENGTH+p.check;s.locks[i]=p.high;assert.equal(trainY(s),2.4);if(p.hazard===p.high)assert.equal(incomingPose(s,p,s.d).y,2.4)}
+ assert(count>10);
+});
+test('a late but safe switch earns close-switch points, and subsequent inputs do not move the active train',()=>{
+ const s=createRun(1),p=section(1,0);while(s.d<p.fork-1&&!s.dead)step(s,.02);choose(s);
+ while(s.lastLock<0&&!s.dead)step(s,.02);assert.equal(s.locks[0],1);choose(s);
+ while(s.lastPass<0&&!s.dead)step(s,.02);
+ assert(!s.dead);assert.equal(s.score,3);assert.equal(s.nearMisses,1);
 });

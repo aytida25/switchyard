@@ -26,6 +26,11 @@ function random(seed,index,salt=0){
  let x=(seed^Math.imul(index+101,0x9e3779b1)^Math.imul(salt+1,0x85ebca6b))>>>0;
  x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);return ((x^(x>>>16))>>>0)/4294967296;
 }
+export function railY(local,side,part=null){
+ if(!part?.high||side!==part.high||local<=part.fork||local>=24.6)return 0;
+ const profile=local<part.peak?smooth((local-part.fork)/(part.peak-part.fork)):local<part.merge?1:1-smooth((local-part.merge)/(24.6-part.merge));
+ return 2.4*profile;
+}
 export function section(seed,index){
  if(index<0)return null;
  const stage=stageAt(index);
@@ -33,11 +38,15 @@ export function section(seed,index){
  const risk=index===3||index>=4&&q<.27+stage.theme*.035;
  const both=index===2||index>=4&&!risk&&q<.45+stage.theme*.035;
  const safe=index===0?1:random(seed,index,1)<.5?-1:1;
- const kind=index===0?'broken':['broken','crate','stalled'][Math.floor(random(seed,index,2)*3)];
+ const kind=index===0?'passenger':['passenger','freight','express','maintenance'][Math.floor(random(seed,index,2)*4)];
+ const cars=kind==='freight'?2:kind==='passenger'?1:0;
+ const ratio={passenger:.82,freight:.73,express:1.04,maintenance:.76}[kind];
  const shape=index===0?0:index===1?1:Math.floor(random(seed,index,5)*4);
  const fork=[4,3.1,5.6,4.7][shape],check=[14,13.2,15.6,14.9][shape];
  const peak=[10,8.8,11.5,10.4][shape],merge=[17,18.4,19.1,18][shape];
- return {index,stage,shape,mirror:random(seed,index,6)<.5?-1:1,fork,check,peak,merge,
+ const high=!risk&&index>=6&&random(seed,index,9)<.23?(random(seed,index,10)<.5?-1:1):0;
+ const tunnel=!risk&&!both&&!high&&index>=8&&random(seed,index,11)<.24;
+ return {index,stage,shape,high,tunnel,cars,ratio,mirror:random(seed,index,6)<.5?-1:1,fork,check,peak,merge,
   safe:both?0:safe,hazard:risk||both?0:-safe,risk:risk?-safe:0,kind,
   cargo:both?(random(seed,index,3)<.5?1:-1):0,
   cycle:4.2-stage.theme*.35+random(seed,index,7)*.7,offset:random(seed,index,8),
@@ -50,36 +59,71 @@ export function crossing(part,time){
  const position=3.75*Math.cos(phase*Math.PI*2);
  return {phase,position,blocked:Math.abs(position)<=1.9};
 }
-export function createRun(seed=1){return {seed:seed>>>0,d:START,time:0,speed:START_SPEED,score:0,cleared:0,risky:0,cargo:0,stage:0,dead:false,reason:'',switches:0,selection:-1,target:0,locks:{},lastPass:-1,lastLock:-1,events:[]}}
-export function choose(s){if(s.dead)return false;s.selection*=-1;s.switches++;s.events.push({type:'switch',index:s.target,side:s.selection});return true}
+export function createRun(seed=1){return {seed:seed>>>0,d:START,time:0,speed:START_SPEED,score:0,cleared:0,risky:0,cargo:0,stage:0,dead:false,reason:'',switches:0,lastSwitchD:-1e9,lateLocks:{},nearMisses:0,selection:-1,target:0,locks:{},lastPass:-1,lastLock:-1,events:[]}}
+export function choose(s){if(s.dead)return false;s.selection*=-1;s.switches++;s.lastSwitchD=s.d;s.events.push({type:'switch',index:s.target,side:s.selection});return true}
 export function trainX(s,z=s.d){const i=Math.floor(z/LENGTH);if(i<0)return 0;return railX(z-i*LENGTH,s.locks[i]??s.selection,section(s.seed,i))}
+export function trainY(s,z=s.d){const i=Math.floor(z/LENGTH);return i<0?0:railY(z-i*LENGTH,s.locks[i]??s.selection,section(s.seed,i))}
+/** Every incoming consist follows connected rails from the distant side of the
+ * world, through its blocked branch, and out behind the player. Speeds are
+ * varied by train type and coupled to distance so encounters stay solvable. */
+export function opponent(s,part){
+ if(!part?.hazard)return null;
+ const anchor=part.index*LENGTH+part.check;
+ return {id:part.index,side:part.hazard,d:anchor+(anchor-s.d)*part.ratio,cars:part.cars,ratio:part.ratio,kind:part.kind};
+}
+export function incomingPose(s,origin,z){
+ const i=Math.floor(z/LENGTH),p=section(s.seed,i);
+ if(!p)return {x:0,y:0};
+ const side=i===origin.index?origin.hazard:p.risk?p.safe:origin.hazard;
+ return {x:railX(z-i*LENGTH,side,p),y:railY(z-i*LENGTH,side,p)};
+}
 export function trainAngle(s){return Math.atan2(trainX(s,s.d+.14)-trainX(s,s.d-.14),.28)}
-export function step(s,dt){
- if(s.dead||!Number.isFinite(dt)||dt<=0)return s;
- const prior=s.d,oldTime=s.time,delta=Math.min(dt,.1);s.speed=speedForProgress(s.d,s.cleared);
- const next=prior+s.speed*delta;
+function crash(s,reason,i){s.dead=true;s.reason=reason;s.events.push({type:'crash',reason,index:i})}
+function advance(s,delta){
+ const prior=s.d,oldTime=s.time,next=prior+s.speed*delta;
  for(let i=Math.max(0,Math.floor(prior/LENGTH));i<=Math.floor(next/LENGTH);i++){
-  const part=section(s.seed,i),fork=i*LENGTH+part.fork,check=i*LENGTH+part.check;
+  const p=section(s.seed,i),fork=i*LENGTH+p.fork;
   if(prior<fork&&next>=fork&&s.lastLock<i){
    s.locks[i]=s.selection;s.lastLock=i;s.target=i+1;
+   s.lateLocks[i]=s.lastSwitchD>=fork-Math.max(2.5,s.speed*.65)&&s.lastSwitchD<fork;
    s.selection=s.locks[i];s.events.push({type:'lock',index:i,side:s.locks[i]});
-   delete s.locks[i-3];
-  }
-  if(prior<check&&next>=check&&s.lastPass<i){
-   const chosen=s.locks[i]??s.selection,arrival=oldTime+(check-prior)/s.speed;s.lastPass=i;
-   const timed=part.risk===chosen;
-   if(part.hazard===chosen||(timed&&crossing(part,arrival).blocked)){
-    s.d=check-.02;s.time=arrival;s.dead=true;
-    s.reason=timed?'Crossing train':({broken:'Broken rail',crate:'Track blocked',stalled:'Stopped train'})[part.kind];
-    s.events.push({type:'crash',reason:s.reason,index:i});return s
-   }
-   const bonus=timed?3:part.cargo===chosen?2:0;
-   s.score+=1+bonus;s.cleared++;if(timed)s.risky++;else if(bonus)s.cargo++;
-   s.events.push({type:'clear',score:s.score,bonus,timed,index:i});
+   delete s.locks[i-3];delete s.lateLocks[i-3];
   }
  }
  s.d=next;s.time=oldTime+delta;
- const nextStage=stageAt(Math.floor(next/LENGTH));
+ // Check the same engine and wagon positions rendered on the railway.
+ // Small distance substeps prevent high-speed tunnelling through a train.
+ const index=Math.floor(s.d/LENGTH);
+ for(let i=Math.max(0,index-1);i<=index+1;i++){
+  const p=section(s.seed,i),t=opponent(s,p);if(!t||Math.abs(t.d-s.d)>14)continue;
+  for(const playerZ of [s.d,s.d-3.3]){
+   const px=trainX(s,playerZ),py=trainY(s,playerZ);
+   for(let j=0;j<=t.cars;j++){
+    const z=t.d+j*3.2;if(Math.abs(z-playerZ)>2.55)continue;
+    const pos=incomingPose(s,p,z);
+    if(Math.abs(px-pos.x)<1.5&&Math.abs(py-pos.y)<1.45){crash(s,'Oncoming train',i);return}
+   }
+  }
+ }
+ for(let i=Math.max(0,Math.floor(prior/LENGTH));i<=Math.floor(next/LENGTH);i++){
+  const p=section(s.seed,i),check=i*LENGTH+p.check;
+  if(prior<check&&next>=check&&s.lastPass<i){
+   const chosen=s.locks[i]??s.selection,arrival=oldTime+(check-prior)/s.speed;
+   const timed=p.risk===chosen;
+   if(p.hazard===chosen||(timed&&crossing(p,arrival).blocked)){s.d=check-.02;s.time=arrival;crash(s,timed?'Crossing train':'Oncoming train',i);return}
+   s.lastPass=i;
+   const near=!!p.hazard&&!!s.lateLocks[i],bonus=timed?3:near?2:p.cargo===chosen?2:0;
+   s.score+=1+bonus;s.cleared++;if(timed)s.risky++;else if(near)s.nearMisses++;else if(bonus)s.cargo++;
+   s.events.push({type:'clear',score:s.score,bonus,timed,near,index:i});
+  }
+ }
+ const nextStage=stageAt(index);
  if(nextStage.level!==s.stage){s.stage=nextStage.level;s.events.push({type:'stage',...nextStage})}
+}
+export function step(s,dt){
+ if(s.dead||!Number.isFinite(dt)||dt<=0)return s;
+ s.speed=speedForProgress(s.d,s.cleared);
+ let left=Math.min(dt,.1),limit=Math.min(.012,.42/(s.speed*2.1));
+ while(left>1e-8&&!s.dead){const delta=Math.min(limit,left);advance(s,delta);left-=delta}
  return s;
 }
