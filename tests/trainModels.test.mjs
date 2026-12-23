@@ -23,7 +23,7 @@ test('fleet shares geometry but wheel rotation is independent',()=>{
  assert.equal(l.children[0].geometry,r.children[0].geometry);
  const a=l.getObjectByName('axle'),b=r.getObjectByName('axle');
  animateTrainModel(l,1,1);
- assert.ok(a.rotation.x<0);assert.equal(b.rotation.x,0);
+ assert.ok(a.rotation.x<0);assert.ok(b.rotation.x===0);
  assert.ok(l.children.find(x=>x.name==='smoke').visible);
  animateTrainModel(l,2,2,false);assert.equal(l.children.find(x=>x.name==='smoke').visible,false);
  assert.equal(TRAFFIC_MODELS.freight,'ironhaul');
