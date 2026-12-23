@@ -40,3 +40,27 @@ test('2D fallback when WebGL is unavailable',async({page})=>{
  await page.getByRole('button',{name:'Play',exact:true}).click();
  await expect(page.locator('#game')).toHaveClass('running');
 });
+test('title screen controls and small-screen layout',async({page})=>{
+ await page.setViewportSize({width:360,height:640});
+ await page.goto('/');
+ const menu=page.getByRole('region',{name:'Start game'});
+ await expect(menu).toBeVisible();
+ await expect(menu.getByText('PERSONAL BEST')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Play',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'How to play'}).click();
+ await expect(page.getByRole('heading',{name:'How to play'})).toBeVisible();
+ await page.getByRole('button',{name:'Back'}).click();
+ await page.getByRole('button',{name:'Mute sound'}).click();
+ await expect(page.getByRole('button',{name:'Enable sound'})).toBeVisible();
+ await page.getByRole('button',{name:'Camera: dynamic. Change camera mode'}).click();
+ await expect(page.getByRole('button',{name:'Camera: cinematic. Change camera mode'})).toBeVisible();
+ await page.screenshot({path:'test-results/mobile-title.png'});
+ for(const button of await menu.getByRole('button').all()){
+  const rect=await button.boundingBox();expect(rect.y).toBeGreaterThanOrEqual(0);expect(rect.y+rect.height).toBeLessThanOrEqual(640);expect(rect.x+rect.width).toBeLessThanOrEqual(360);
+ }
+ await page.setViewportSize({width:844,height:390});
+ await page.screenshot({path:'test-results/landscape-title.png'});
+ for(const button of await menu.getByRole('button').all()){
+  const rect=await button.boundingBox();expect(rect.y).toBeGreaterThanOrEqual(0);expect(rect.y+rect.height).toBeLessThanOrEqual(390);
+ }
+});

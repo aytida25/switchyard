@@ -1,8 +1,9 @@
-# Switchyard — Railway Junctions v0.8
+# Switchyard — Railway Junctions v0.9
 
 A new prototype based on the original Switchyard 3D, with realistic rail-following oncoming train encounters. No sideways movement: the switch controls the upcoming fork, then the locomotive and its wagon follow the locked route.
 
 ## Features
+- Four richly detailed procedural districts (forest, freight yard, snow pass, neon city), distinct lighting, terrain details, train shadows and animated camera showcase on the responsive title screen.
 - Original low-poly fleet: Golden Switcher with timber cargo, Ironhaul with coal wagons, Silverline passenger/express, and Ember Steamer for maintenance and timed crossings. Shared geometry, spinning axles, bright headlights and subtle animated exhaust.
 - Passenger, freight, express and maintenance trains; some pull multiple wagons. Every opposing train follows connected railway geometry through its encounter.
 - Green/red signals, warning horn, elevated bridge branches, short tunnel portals, and timed amber crossings.

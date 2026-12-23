@@ -48,3 +48,47 @@ h1,h2,p{margin:0}h1{font-weight:1000;font-size:clamp(43px,9vw,65px);line-height:
 .start-card .sub{margin-top:9px}
 @media(orientation:landscape) and (max-height:500px){.camera-setting{margin-top:6px}}
 @media(max-height:650px) and (orientation:portrait){.start-card{padding-top:16px;padding-bottom:16px}.mini-logo{width:54px;height:54px}.mini-logo svg{width:44px;height:44px}.instruction{margin:12px 0}.primary{min-height:44px}}
+
+/* Full-bleed title screen: actual 3D world remains visible, no blurred dialog. */
+.start-screen{position:absolute;inset:0;z-index:4;display:flex;align-items:center;padding:clamp(22px,5.5vw,96px);padding-left:max(clamp(22px,5.5vw,96px),env(safe-area-inset-left));padding-bottom:max(clamp(22px,5.5vw,96px),env(safe-area-inset-bottom));isolation:isolate;overflow:hidden}
+.menu-vignette{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0e251ff7 0%,#102820ed 23%,#122b2670 46%,#142d2610 70%),linear-gradient(0deg,#091c2355,transparent 27%);pointer-events:none}
+.menu-panel{width:min(390px,46vw);position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:12px;text-shadow:0 2px 12px #10282080}
+.menu-heading{display:flex;align-items:center;gap:10px;margin-bottom:3px;color:#d7e0c9}
+.menu-mark{width:36px;height:36px;border:1px solid #d7c8908a;border-radius:9px;display:grid;place-items:center;background:#183b32;color:#f5d58a}
+.menu-game-kind{font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.15em}
+.menu-panel h1{font-size:clamp(52px,7vw,96px);font-weight:950;line-height:.91;letter-spacing:-.095em;text-shadow:0 3px 0 #122720,0 10px 25px #1028204a;white-space:nowrap}
+.menu-panel h1 span{color:#efbe5b}.menu-panel h1 i{font-style:normal;color:#f4d188}
+.menu-tagline{font-size:clamp(14px,1.7vw,18px);font-weight:550;color:#dce7d2;line-height:1.35}
+.menu-record{margin:13px 0 4px;padding:9px 12px 8px;border-left:2px solid #efbd5c;display:flex;flex-direction:column;gap:3px;color:#b5cbbb}
+.menu-record span{font-size:10px;font-weight:760;letter-spacing:.15em}
+.menu-record strong{font-size:32px;color:#fff6d7;font-weight:850;line-height:1;font-variant-numeric:tabular-nums}
+.menu-play,.menu-help-button,.menu-back{width:100%;max-width:322px;display:flex;justify-content:space-between;align-items:center;padding:13px 16px;border-radius:10px;color:#183228;font-size:21px;font-weight:900;background:linear-gradient(120deg,#fce4a0,#efbc5d);border:1px solid #ffe4a3;box-shadow:0 4px 0 #a77734,0 8px 28px #10241b88;min-height:54px}
+.menu-help-button,.menu-back{font-size:14px;font-weight:750;background:#1f3e33e0;border:1px solid #91a98b78;color:#e7eddc;min-height:43px;box-shadow:0 3px 0 #0b211b;padding:10px 15px}
+.menu-help-button span{color:#edc979;font-size:18px}
+.menu-settings{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;width:100%;max-width:322px}
+.menu-settings button{flex:1;min-width:0;white-space:nowrap;display:flex;gap:5px;align-items:center;justify-content:space-between;background:#142f29d9;border:1px solid #7f9b8575;color:#c6dbca;padding:9px 10px;min-height:40px;border-radius:7px;font-size:11px;font-weight:700;text-transform:capitalize}
+.menu-settings b{color:#ffe0a0;font-weight:800}
+.menu-help{display:flex;flex-direction:column;gap:12px;max-width:340px}.menu-help h2{font-size:22px;letter-spacing:-.03em}.menu-help p{font-size:13px;color:#e0ead9;line-height:1.48;font-weight:500}
+.menu-rules{display:grid;gap:8px;font-size:13px;color:#e9f1df}.menu-rules>div{display:flex;gap:8px;align-items:center}.rule-dot{width:10px;height:10px;flex:none;border-radius:50%}.rule-dot.clear{background:#9de99a}.rule-dot.danger{background:#ff7f69}.rule-dot.timed{background:#ffd074}
+.menu-scenery-label{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:max(24px,env(safe-area-inset-right));display:flex;align-items:center;gap:7px;background:#122f28ad;border:1px solid #b2c7a96b;padding:7px 11px;border-radius:6px;color:#f5efdb;font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.08em;pointer-events:none}
+.menu-scenery-label i{width:7px;height:7px;border-radius:50%;background:#b7dea0}
+@media(orientation:portrait),(max-width:600px) and (min-height:501px){
+ .start-screen{padding:14px max(19px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(19px,env(safe-area-inset-left));align-items:flex-end;justify-content:center}
+ .menu-vignette{background:linear-gradient(0deg,#0d251ffb 0%,#122e28f5 29%,#122e2894 49%,#102e2214 70%)}
+ .menu-panel{width:min(420px,100%);gap:8px}
+ .menu-heading{margin:0}.menu-mark{width:30px;height:30px}.menu-mark svg{width:20px;height:20px}.menu-game-kind{font-size:9px}
+ .menu-panel h1{font-size:clamp(54px,15vw,82px)}
+ .menu-tagline{font-size:14px}
+ .menu-record{position:absolute;right:3px;top:0;margin:0;border:0;padding:0;text-align:right;gap:2px}
+ .menu-record span{font-size:8px}.menu-record strong{font-size:20px}
+ .menu-play,.menu-help-button,.menu-back,.menu-settings{max-width:none}.menu-play{min-height:51px;margin-top:7px}
+ .menu-help-button{min-height:40px}.menu-settings{margin-top:2px}.menu-settings button{min-height:39px}
+ .menu-scenery-label{top:max(15px,env(safe-area-inset-top));bottom:auto;right:15px}
+ .menu-help{max-width:none;width:100%;gap:8px}.menu-help p{font-size:12px}
+}
+@media(orientation:portrait) and (max-height:600px){
+ .menu-panel{gap:5px}.menu-panel h1{font-size:51px}.menu-play{min-height:44px;margin-top:3px;padding:9px 12px}.menu-help-button,.menu-back{min-height:35px;padding:7px 12px}.menu-settings button{min-height:35px;padding:7px 9px}.menu-tagline{font-size:12px}.start-screen{padding-bottom:10px}.menu-help h2{font-size:17px}.menu-rules{gap:4px;font-size:11px}
+}
+@media(orientation:landscape) and (max-height:500px){
+ .start-screen{padding:12px 4vw}.menu-panel{width:min(315px,46vw);gap:6px}.menu-panel h1{font-size:clamp(36px,8vh,48px)}.menu-heading{margin:0}.menu-mark{width:26px;height:26px}.menu-mark svg{width:19px;height:19px}.menu-game-kind{font-size:9px}.menu-tagline{font-size:12px}.menu-record{margin:3px 0;padding:4px 8px}.menu-record strong{font-size:20px}.menu-record span{font-size:8px}.menu-play{min-height:40px;padding:7px 12px;font-size:17px}.menu-help-button,.menu-back{min-height:32px;padding:6px 10px;font-size:12px}.menu-settings{margin-top:1px;gap:4px}.menu-settings button{min-height:32px;padding:5px 6px;font-size:10px}.menu-help{gap:5px}.menu-help h2{font-size:17px}.menu-help p,.menu-rules{font-size:11px}.menu-rules{gap:4px}
+}

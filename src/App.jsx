@@ -1,7 +1,6 @@
 import React from 'react';
 import {useSwitchyard} from './useSwitchyard.js';
 function RailMark(){return <svg viewBox="0 0 28 28" width="25" height="25" aria-hidden="true"><path d="M14 24V12Q14 8 6 4M14 12Q14 8 22 4" fill="none" stroke="currentColor" strokeWidth="3.8" strokeLinecap="round"/><circle cx="14" cy="17" r="2.5" fill="#f4c965"/></svg>}
-function Logo(){return <svg viewBox="0 0 64 64" width="57" height="57" aria-hidden="true"><path d="M20 54 L44 54 M22 48 L42 48 M23 44H41M24 39H40" stroke="#d2d5ac" strokeWidth="3.7" strokeLinecap="round"/><rect x="19" y="12" width="26" height="31" rx="8" fill="#e4a83e" stroke="#ffdc7f" strokeWidth="2"/><rect x="24" y="17" width="16" height="8" rx="2" fill="#b9e4dd"/><path d="M24 31H40" stroke="#a85c29" strokeWidth="3"/><circle cx="26" cy="37" r="3" fill="#fff6bb"/><circle cx="38" cy="37" r="3" fill="#fff6bb"/></svg>}
 function Hud({state,pause,toggleSound,toggleCamera,cinematic,rendererMode}){
  const active=state.mode==='running';
  return <>
@@ -14,10 +13,35 @@ function Hud({state,pause,toggleSound,toggleCamera,cinematic,rendererMode}){
   {active&&<div className="next-signal" data-kind={state.kind}><span className="signal-dot"/><span>NEXT SWITCH</span><strong>{state.nextSide}</strong></div>}
  </>;
 }
-function StartMenu({onPlay,rendererMode,cinematic,toggleCamera}){return <section className="overlay" aria-label="Start game"><div className="start-card">
- <div className="mini-logo"><Logo/></div><h1>Switch<span>yard.</span></h1><p>One train. Endless junctions. <b className="mode-label">{rendererMode}</b></p>
- <div className="instruction"><div className="signal-mini safe"><i/> Clear track</div><div className="signal-mini danger"><i/> Incoming train</div><div className="signal-mini timed"><i/> Timed +4</div></div>
- <button className="primary" onClick={onPlay}>Play</button>{rendererMode==='3D'&&<button className="camera-setting" onClick={toggleCamera}>Camera: <b>{cinematic}</b> ↻</button>}<p className="sub">Tap or press Space before the fork. Your train stays on its chosen rails. Time amber crossings for +4 points.</p></div></section>}
+function StartMenu({onPlay,rendererMode,cinematic,toggleCamera,state,toggleSound}){
+ const [help,setHelp]=React.useState(false);
+ return <section className="start-screen" aria-label="Start game">
+  <div className="menu-vignette" aria-hidden="true"/>
+  <div className="menu-panel">
+   <div className="menu-heading">
+    <div className="menu-mark"><RailMark/></div>
+    <div className="menu-game-kind">Endless railway arcade</div>
+   </div>
+   <h1>Switch<span>yard</span><i>.</i></h1>
+   {help?<div className="menu-help" aria-label="How to play">
+     <h2>How to play</h2>
+     <p>Tap or press Space before a fork to choose the next track. Left and right arrows select a branch directly.</p>
+     <div className="menu-rules"><div><i className="rule-dot clear"/> Clear track</div><div><i className="rule-dot danger"/> Incoming train</div><div><i className="rule-dot timed"/> Amber crossing · time it for +4</div></div>
+     <button className="menu-back" onClick={()=>setHelp(false)}>← Back</button>
+    </div>:<>
+     <p className="menu-tagline">One train. Endless junctions.</p>
+     <div className="menu-record"><span>PERSONAL BEST</span><strong>{state.best.toLocaleString()}</strong></div>
+     <button className="menu-play" onClick={onPlay}><span>Play</span><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></button>
+     <button className="menu-help-button" onClick={()=>setHelp(true)}>How to play <span aria-hidden="true">↗</span></button>
+     <div className="menu-settings">
+      <button onClick={toggleSound} aria-label={state.sound?'Mute sound':'Enable sound'}><span aria-hidden="true">♪</span> Sound <b>{state.sound?'On':'Off'}</b></button>
+      {rendererMode==='3D'&&<button onClick={toggleCamera} aria-label={'Camera: '+cinematic+'. Change camera mode'}>Camera <b>{cinematic}</b></button>}
+     </div>
+    </>}
+  </div>
+  <div className="menu-scenery-label"><i/> {rendererMode==='3D'?'Forest district':'2D mode'}</div>
+ </section>
+}
 function PauseMenu({resume,menu}){return <section className="overlay" aria-label="Paused"><div className="dialog"><h2>Paused</h2><button className="primary" onClick={resume}>Resume</button><button className="secondary" onClick={menu}>Main menu</button></div></section>}
 function GameOver({state,start,menu}){return <section className="overlay" aria-label="Run complete"><div className="dialog">
  <span className="over-tag">{state.record?'NEW BEST!':'RUN COMPLETE'}</span><h2>{state.reason}</h2>
@@ -30,8 +54,8 @@ export default function App(){
  const {canvasRef,state,start,menu,switchTrack,pause,toggleSound,cinematic,rendererMode,toggleCamera}=useSwitchyard();
  return <main id="game" className={state.mode} data-renderer={rendererMode} aria-label="Switchyard endless railway arcade game">
   <canvas ref={canvasRef} id="track" aria-label="Railway gameplay surface. Tap or press Space to switch the upcoming junction." onPointerDown={e=>{e.preventDefault();switchTrack()}}/>
-  <Hud state={state} pause={pause} toggleSound={toggleSound} cinematic={cinematic} toggleCamera={toggleCamera} rendererMode={rendererMode}/>
-  {state.mode==='ready'&&<StartMenu onPlay={start} rendererMode={rendererMode} cinematic={cinematic} toggleCamera={toggleCamera}/>}
+  {state.mode!=='ready'&&<Hud state={state} pause={pause} toggleSound={toggleSound} cinematic={cinematic} toggleCamera={toggleCamera} rendererMode={rendererMode}/>}
+  {state.mode==='ready'&&<StartMenu onPlay={start} rendererMode={rendererMode} cinematic={cinematic} toggleCamera={toggleCamera} state={state} toggleSound={toggleSound}/>}
   {state.tutorial&&<div className="tutorial"><span>TAP TO SWITCH</span><small>Choose before the fork; then the route is locked.</small></div>}
   {state.riskHint&&<div className="risk-hint">AMBER CROSSING · +4 POINTS<br/><small>White needle = arrival; green arc = clear.</small></div>}
   <div className={'moment'+(state.feedback?' show':'')} aria-live="polite">{state.feedback}</div>
