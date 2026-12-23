@@ -110,7 +110,7 @@ test('collision plays a cinematic crash before game over and restarts cleanly',a
   const Audio=window.AudioContext||window.webkitAudioContext;
   const create=Audio.prototype.createOscillator;
   window.__crashSweeps=0;window.__crashTimes={};
-  Audio.prototype.createOscillator=function(){const osc=create.call(this);const ramp=osc.frequency.exponentialRampToValueAtTime.bind(osc.frequency);osc.frequency.exponentialRampToValueAtTime=(...args)=>{window.__crashSweeps++;return ramp(...args)};return osc};
+  Audio.prototype.createOscillator=function(){const osc=create.call(this);const ramp=osc.frequency.exponentialRampToValueAtTime.bind(osc.frequency);osc.frequency.exponentialRampToValueAtTime=(...args)=>{window.__crashSweeps++;window.__crashCueAt??=performance.now();return ramp(...args)};return osc};
   document.addEventListener('DOMContentLoaded',()=>{
    const mark=()=>{const game=document.querySelector('#game');for(const state of ['crashing','over'])if(game?.classList.contains(state)&&!window.__crashTimes[state])window.__crashTimes[state]=performance.now()};
    new MutationObserver(mark).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
@@ -124,8 +124,11 @@ test('collision plays a cinematic crash before game over and restarts cleanly',a
  await expect.poll(()=>page.evaluate(()=>Boolean(window.__crashTimes.crashing)),{timeout:65000,intervals:[100,100,200]}).toBe(true);
  await page.screenshot({path:'test-results/crash-sequence.png'});
  await expect(game).toHaveClass('over',{timeout:10000});
- const result=await page.evaluate(()=>({elapsed:window.__crashTimes.over-window.__crashTimes.crashing,sweeps:window.__crashSweeps}));
- expect(result.elapsed).toBeGreaterThanOrEqual(1050);
+ const result=await page.evaluate(()=>({elapsed:window.__crashTimes.over-window.__crashTimes.crashing,cueToOver:window.__crashTimes.over-window.__crashCueAt,sweeps:window.__crashSweeps}));
+ // React's first crash paint may be delayed by CPU-only graphics. Measure the
+ // full timeline from the first impact audio sweep as well as the visible state.
+ expect(result.elapsed).toBeGreaterThanOrEqual(500);
+ expect(result.cueToOver).toBeGreaterThanOrEqual(1150);
  expect(result.sweeps).toBeGreaterThanOrEqual(5);
  await expect(page.locator('.stat').first().locator('strong')).toHaveText('0');
  await page.getByRole('button',{name:'Play again',exact:true}).click();

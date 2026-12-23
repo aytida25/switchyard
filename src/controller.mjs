@@ -50,7 +50,7 @@ export function createGameController(canvas,onChange,{rendererFactory=createCanv
    }
    if(e.type==='stage'){toast('STAGE '+(e.level+1)+' · '+e.name.toUpperCase());burst(22,'cargo');cue('stage')}
    if(e.type==='crash'){
-    crashStarted=now;overAt=now+CRASH_DURATION;feedback='';toastUntil=0;
+    crashStarted=performance.now()/1000;overAt=crashStarted+CRASH_DURATION;feedback='';toastUntil=0;
     cue('crash',{speed:run.speed,reason:e.reason});mode='crashing';audio.setMode(mode,document.hidden);
    }
   }
@@ -60,7 +60,7 @@ export function createGameController(canvas,onChange,{rendererFactory=createCanv
   if(disposed)return;
   now=ms/1000;const dt=last?clamp((ms-last)/1000,0,.07):0;last=ms;
   if(mode==='running'){step(run,dt*(now < slowUntil ? .65 : 1));const p=section(run.seed,run.target);if(p.hazard&&p.index!==warned&&p.index*LENGTH+p.fork-run.d<Math.max(15,run.speed*1.5)){warned=p.index;cue('horn',{pan:p.hazard*.6})}if(run.events.length)processEvents();if(now>=nextUpdate){publish();nextUpdate=now+.16}}
-  if(mode==='crashing'&&now>=overAt){overAt=now;show('over')}
+  if(mode==='crashing'&&performance.now()/1000>=overAt){overAt=now;show('over')}
   if(toastUntil&&now>toastUntil){feedback='';toastUntil=0;publish()}
   // Pass-by layer follows the nearest opposing locomotive; no simulation changes.
   let nearest=Infinity,pan=0;
@@ -73,7 +73,7 @@ export function createGameController(canvas,onChange,{rendererFactory=createCanv
    }
   }
   audio.update(run.speed*(now<slowUntil?.65:1),nearest,pan);
-  renderer.draw(run,mode,now,mode==='paused'?0:dt,mode==='crashing'?Math.max(0,now-crashStarted):mode==='over'?CRASH_DURATION:0);
+  renderer.draw(run,mode,now,mode==='paused'?0:dt,mode==='crashing'?Math.max(0,performance.now()/1000-crashStarted):mode==='over'?CRASH_DURATION:0);
   raf=requestAnimationFrame(frame);
  }
  function keydown(e){
