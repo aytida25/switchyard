@@ -3,34 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#192e29"><title>Switchyard — Endless Rail Arcade</title>
-<meta name="description" content="One train, endless tracks. Switch the upcoming junction, avoid hazards, and beat your best score.">
-<link rel="stylesheet" href="style.css?v=3">
+<meta name="description" content="Switch tracks, dodge hazards, and explore a miniature railway world.">
 </head>
-<body>
-<main id="game" class="ready" aria-label="Switchyard endless railway arcade game">
-  <canvas id="track" aria-label="Railway gameplay surface. Tap or press space to switch the upcoming junction."></canvas>
-  <div class="hud">
-    <div class="wordmark"><div class="railmark"><svg viewBox="0 0 28 28" width="25" height="25" aria-hidden="true"><path d="M14 24V12Q14 8 6 4M14 12Q14 8 22 4" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round"/><circle cx="14" cy="17" r="2.5" fill="#f4c965"/></svg></div><span>SWITCH<span class="mark-accent">YARD</span></span></div>
-    <div class="stats"><div class="stat"><span>SCORE</span><strong id="score">0</strong></div><div class="stat best"><span>BEST</span><strong id="best">0</strong></div></div>
-    <div class="tools"><button class="icon-button" id="sound" aria-label="Mute sound" title="Mute sound">♪</button><button class="icon-button" id="pause" aria-label="Pause game" title="Pause game" disabled>Ⅱ</button></div>
-  </div>
-  <div id="pace" class="pace" aria-label="Train speed; bar fills toward the next multiplier" title="Progress to next whole speed multiplier"><strong id="stageName" class="stage-name">1 · FOREST</strong><span class="pace-sep"></span><span>PACE</span><div id="paceTrack"><i id="paceFill"></i></div><b id="paceValue">1.0×</b></div>
-  <div id="nextSignal" class="next-signal" hidden><span class="signal-dot"></span><span>NEXT SWITCH</span><strong id="nextSide">LEFT</strong></div>
-  <section id="intro" class="overlay" aria-label="Start game">
-    <div class="start-card">
-      <div class="mini-logo"><svg viewBox="0 0 64 64" width="57" height="57" aria-hidden="true"><path d="M20 54 L44 54 M22 48 L42 48 M23 44H41M24 39H40" stroke="#d2d5ac" stroke-width="3.7" stroke-linecap="round"/><rect x="19" y="12" width="26" height="31" rx="8" fill="#e4a83e" stroke="#ffdc7f" stroke-width="2"/><rect x="24" y="17" width="16" height="8" rx="2" fill="#b9e4dd"/><path d="M24 31H40" stroke="#a85c29" stroke-width="3"/><circle cx="26" cy="37" r="3" fill="#fff6bb"/><circle cx="38" cy="37" r="3" fill="#fff6bb"/></svg></div>
-      <h1>Switch<span>yard.</span></h1>
-      <p>One train. Endless junctions.</p>
-      <div class="instruction"><div class="signal-mini safe"><i></i> Clear track</div><div class="signal-mini danger"><i></i> Blocked</div><div class="signal-mini timed"><i></i> Timed +4</div></div>
-      <button id="play" class="primary">Play</button>
-      <p class="sub">Tap or press Space before the fork. Time amber crossings for +4 points: white needle in green.</p>
-    </div>
-  </section>
-  <div id="tutorial" class="tutorial" hidden><span>TAP TO SWITCH</span><small>Pick the clear route before the fork.</small></div>
-  <div id="riskHint" class="risk-hint" hidden>AMBER CROSSING · +4 POINTS<br><small>White needle = arrival; green arc = clear.</small></div>
-  <div id="feedback" class="moment" aria-live="polite"></div>
-  <div id="control" class="control" hidden><button id="switch" class="switch-button"><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><path d="M18 30V14Q18 9 6 5M18 14Q18 9 30 5" stroke="currentColor" fill="none" stroke-width="4.5" stroke-linecap="round"/><circle cx="18" cy="21" r="3" fill="currentColor"/></svg><span>SWITCH TRACK<small>Tap anywhere or press Space</small></span></button></div>
-  <section id="paused" class="overlay" hidden><div class="dialog"><h2>Paused</h2><button id="resume" class="primary">Resume</button><button id="home" class="secondary">Main menu</button></div></section>
-  <section id="over" class="overlay" hidden><div class="dialog"><span class="over-tag" id="overTag">RUN COMPLETE</span><h2 id="cause">Blocked track</h2><div class="final-stats"><div><span>SCORE</span><strong id="finalScore">0</strong></div><div><span>BEST</span><strong id="finalBest">0</strong></div></div><p id="finalDetail" class="run-detail"></p><button id="retry" class="primary">Play again</button><button id="back" class="secondary">Main menu</button><small class="sub">Space also restarts the run.</small></div></section>
-</main><script type="module" src="game.mjs?v=3"></script>
-</body></html>
+<body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body>
+</html>

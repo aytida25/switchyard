@@ -32,3 +32,4 @@ h1,h2,p{margin:0}h1{font-weight:1000;font-size:clamp(43px,9vw,65px);line-height:
 @media(max-width:650px){.stage-name{font-size:10px}#paceTrack{width:37px}.pace{gap:5px}.instruction{gap:5px}.signal-mini{padding:6px}.risk-hint{max-width:94%;font-size:11px}.risk-hint small{font-size:11px}}
 @media(orientation:landscape) and (max-height:500px){.risk-hint{bottom:67px;padding:5px 9px}.run-detail{margin:0 0 7px}.start-card>p{font-size:14px}}
 .next-signal{width:max-content;max-width:calc(100% - 20px);white-space:nowrap}.next-signal .signal-dot{flex:none}
+#root{width:100%;height:100%}

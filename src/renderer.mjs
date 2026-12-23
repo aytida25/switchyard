@@ -1,16 +1,15 @@
-import { LENGTH,STAGES,stageAt,pace,railX,section,crossing,createRun,choose,trainX,step } from './sim.mjs?v=3';
-const $=id=>document.getElementById(id), canvas=$('track'), ctx=canvas.getContext('2d');
-const game=$('game'), buttons=['play','retry','resume','home','back','pause','switch','sound'];
-const get=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}};
-const put=(k,v)=>{try{localStorage.setItem(k,String(v))}catch{}};
-let best=Math.max(0,Number(get('switchyard-best',0))||0), sound=get('switchyard-sound','on')!=='off', learned=get('switchyard-learned','no')==='yes', riskLearned=get('switchyard-timing-learned','no')==='yes';
+import { LENGTH,stageAt,railX,section,crossing,trainX,createRun } from './simulation.mjs';
+
+/** 2D renderer. A future Three.js renderer can implement this same interface. */
+export function createCanvasRenderer(canvas) {
+const ctx=canvas.getContext('2d');
+let run=createRun(1),mode='ready',W=1,H=1,sx=1,sy=1,cy=1,dpr=1,now=0,particles=[];
 let partCache=new Map();
 const partAt=i=>{if(!partCache.has(i))partCache.set(i,section(run.seed,i));return partCache.get(i)};
-let run=createRun(1), mode='ready', W=1,H=1,sx=1,sy=1,cy=1,dpr=1,last=0,now=0,particles=[],audio=null,record=false,toastUntil=0,overAt=0,nextSeed=1;
 const wind=(a,b,c=0)=>{let n=Math.sin(a*127.13+b*311.77+c*74.21)*43758.5453;return n-Math.floor(n)};
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 function resize(){const b=canvas.getBoundingClientRect();W=b.width;H=b.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);sx=Math.min(W/23,H/31,35);sy=H/57;cy=H*.735;ctx.setTransform(dpr,0,0,dpr,0,0)}
-window.addEventListener('resize',resize);new ResizeObserver(resize).observe(game);resize();
+const observer=new ResizeObserver(resize);observer.observe(canvas);window.addEventListener('resize',resize);resize();
 function pt(x,z){return [W/2+x*sx,cy-(z-run.d)*sy]}
 function circle(x,y,r,fill,stroke,width=1){ctx.beginPath();ctx.arc(x,y,Math.max(.01,r),0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}}
 function round(x,y,w,h,r,fill,stroke,lw=1){ctx.beginPath();ctx.roundRect(x,y,w,h,Math.max(0,Math.min(r,w/2,h/2)));ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke()}}
@@ -197,48 +196,17 @@ function train(){
  if(!run.dead&&mode!=='paused'){const t=now*2.3%1;circle(x+Math.sin(now*3)*2,y+h*.27+t*14,w*.12*(1+t),'rgba(225,232,194,'+((1-t)*.28)+')')}
  engine(x,y,w,h,angle(run.d),false);
 }
-function draw(dt){if(W<2||H<2)return;if(partCache.size>32){const current=Math.floor(run.d/LENGTH);for(const i of partCache.keys())if(i<current-4)partCache.delete(i)}ctx.setTransform(dpr,0,0,dpr,0,0);ground();track();train();effects(dt);
+function drawFrame(dt){if(W<2||H<2)return;if(partCache.size>32){const current=Math.floor(run.d/LENGTH);for(const i of partCache.keys())if(i<current-4)partCache.delete(i)}ctx.setTransform(dpr,0,0,dpr,0,0);ground();track();train();effects(dt);
  const vignette=ctx.createRadialGradient(W/2,H*.50,H*.12,W/2,H*.5,Math.max(W,H)*.69);vignette.addColorStop(.30,'#0c261d00');vignette.addColorStop(1,'#0b241e63');ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H)}
-function unlock(){if(!sound)return;try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{})}catch{}}
-function beep(notes,type='sine',volume=.065){if(!sound||!audio||audio.state!=='running')return;for(const [freq,delay,duration] of notes){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay;o.type=type;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+duration+.02)}}
-function playCue(k){if(k==='switch')beep([[420,0,.055],[570,.035,.055]],'triangle',.042);if(k==='clear')beep([[630,0,.10],[820,.075,.11]],'sine',.052);if(k==='stage')beep([[392,0,.15],[523,.10,.13],[659,.20,.14],[784,.30,.25]],'triangle',.055);if(k==='risk')beep([[440,0,.07],[660,.055,.09],[880,.13,.17]],'triangle',.06);if(k==='record')beep([[523,0,.10],[659,.1,.12],[784,.20,.22]],'triangle');if(k==='crash')beep([[150,0,.22],[87,.07,.24]],'triangle',.1)}
-function hud(){
- $('score').textContent=run.score;$('best').textContent=best;
- const part=partAt(run.target),side=run.selection;
- const kind=part.risk===side?'timed':part.hazard===side?'blocked':'clear';
- $('nextSignal').dataset.kind=kind;
- $('nextSide').textContent=(side<0?'LEFT':'RIGHT')+(kind==='timed'?' · TIMED +4':kind==='blocked'?' · BLOCKED':part.cargo===side?' · CARGO +2':' · CLEAR');
- const currentPace=pace(run.speed);$('paceValue').textContent=currentPace.label;$('paceFill').style.width=currentPace.progress+'%';
- $('stageName').textContent=(run.stage+1)+' · '+STAGES[run.stage%STAGES.length].toUpperCase();
- $('riskHint').hidden=mode!=='running'||!part.risk||!learned||riskLearned;
- $('sound').textContent=sound?'♪':'×';$('sound').setAttribute('aria-label',sound?'Mute sound':'Enable sound');$('sound').title=sound?'Mute sound':'Enable sound';
+
+function renderState(nextRun,nextMode,time,dt){
+ if(run.seed!==nextRun.seed){partCache.clear();particles=[]}
+ run=nextRun;mode=nextMode;now=time;drawFrame(dt);
 }
-function show(which){mode=which;game.className=which;$('intro').hidden=which!=='ready';$('over').hidden=which!=='over';$('paused').hidden=which!=='paused';$('control').hidden=which!=='running';$('nextSignal').hidden=which!=='running';$('pause').disabled=which!=='running'&&which!=='paused';$('pause').textContent=which==='paused'?'▶':'Ⅱ';$('tutorial').hidden=which!=='running'||learned;$('riskHint').hidden=which!=='running'||!partAt(run.target).risk||!learned||riskLearned}
-function toast(str){$('feedback').textContent=str;$('feedback').classList.add('show');toastUntil=now+1.35}
-function start(){unlock();run=createRun(nextSeed++);partCache.clear();particles=[];record=false;toastUntil=0;$('feedback').classList.remove('show');show('running');hud();last=performance.now();playCue('switch')}
-function menu(){run=createRun(nextSeed);partCache.clear();particles=[];show('ready');toastUntil=0;$('feedback').classList.remove('show');hud()}
-function action(){unlock();if(mode==='ready')start();else if(mode==='running'){choose(run);if(!learned){learned=true;put('switchyard-learned','yes');$('tutorial').hidden=true}hud()}else if(mode==='over'&&now-overAt>.28)start()}
-function pause(){if(mode==='running'){show('paused');$('feedback').classList.remove('show')}else if(mode==='paused'){unlock();last=performance.now();show('running')}}
-function crash(){playCue('crash');addParticles(trainX(run),run.d,26,'crash');show('crashing');overAt=now+.48}
-function complete(){show('over');overAt=now;$('cause').textContent=run.reason;$('overTag').textContent=record?'NEW BEST!':'RUN COMPLETE';$('finalScore').textContent=run.score;$('finalBest').textContent=best;$('finalDetail').textContent='STAGE '+(run.stage+1)+' · '+run.risky+' TIMED '+(run.risky===1?'PASS':'PASSES')}
-function events(){for(const e of run.events){
- if(e.type==='switch')playCue('switch');
- if(e.type==='lock'&&partAt(e.index).risk&&!riskLearned){riskLearned=true;put('switchyard-timing-learned','yes')}
- if(e.type==='clear'){
-  addParticles(trainX(run),run.d,e.timed?20:10,e.bonus?'cargo':'clear');
-  const newRecord=run.score>best;if(newRecord){best=run.score;put('switchyard-best',best)}
-  if(e.timed){toast('+4 · TIMED CROSSING');playCue('risk')}
-  else if(e.bonus){toast('+3 · BONUS CARGO');playCue('clear')}
-  else if(newRecord&&!record){toast('NEW BEST!');playCue('record')}
-  else playCue('clear');
-  if(newRecord)record=true;
- }
- if(e.type==='stage'){toast('STAGE '+(e.level+1)+' · '+e.name.toUpperCase());addParticles(trainX(run),run.d,22,'cargo');playCue('stage')}
- if(e.type==='crash')crash();
- }run.events.length=0;hud()}
-let nextUpdate=0;
-function loop(ms){now=ms/1000;const dt=last?clamp((ms-last)/1000,0,.07):0;last=ms;if(mode==='running'){step(run,dt);if(run.events.length)events();if(now>=nextUpdate){hud();nextUpdate=now+.16}}if(mode==='crashing'&&now>=overAt)complete();if(toastUntil&&now>toastUntil){$('feedback').classList.remove('show');toastUntil=0}draw(mode==='paused'?0:dt);requestAnimationFrame(loop)}
-$('play').onclick=start;$('retry').onclick=start;$('resume').onclick=pause;$('home').onclick=menu;$('back').onclick=menu;$('pause').onclick=pause;$('switch').addEventListener('pointerdown',e=>{e.preventDefault();action()});$('switch').addEventListener('click',e=>{if(e.detail===0)action()});canvas.addEventListener('pointerdown',e=>{e.preventDefault();action()});$('sound').onclick=()=>{sound=!sound;put('switchyard-sound',sound?'on':'off');if(sound){unlock();playCue('switch')}hud()};
-document.addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='Space'||e.code==='ArrowLeft'||e.code==='ArrowRight'){if(e.target?.id==='sound')return;e.preventDefault();if(mode==='paused'){pause();return}if(mode==='running'&&e.code!=='Space'){const wanted=e.code==='ArrowLeft'?-1:1;if(run.selection!==wanted)action()}else action()}else if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause()}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='running')pause()});
-show('ready');hud();requestAnimationFrame(loop);
+return {
+ draw:renderState,
+ burst(x,z,count,type,time){now=time;addParticles(x,z,count,type)},
+ reset(){partCache.clear();particles=[]},
+ dispose(){observer.disconnect();window.removeEventListener('resize',resize)}
+};
+}
