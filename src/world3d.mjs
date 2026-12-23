@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {LENGTH,section,railX,crossing,trainX,trainY,railY,opponent,incomingPose} from './simulation.mjs';
-import {cameraPlan,clamp} from './camera.mjs';
+import {cameraPlan} from './camera.mjs';
+import {createTrainModel,animateTrainModel,TRAFFIC_MODELS} from './trainModels.mjs';
 
 const PALETTES=[
  {sky:'#a9c9b0',fog:'#a9c9b0',earth:'#70956b',edge:'#506f54',grass:'#87ad6a',tree:['#426c49','#548557','#6f9d5c'],rock:'#8b9b87',water:'#608f8a'},
@@ -18,31 +19,6 @@ const box=(g,c,x,y,z,w,h,d,a=0,glow=false)=>object(g,shared.box,mat(c,glow),x,y,
 const cone=(g,c,x,y,z,w,h,d=w)=>object(g,shared.cone,mat(c),x,y,z,w,h,d);
 const cyl=(g,c,x,y,z,w,h,d=w)=>object(g,shared.cylinder,mat(c),x,y,z,w,h,d);
 const rock=(g,c,x,y,z,w,h,d=w)=>object(g,shared.rock,mat(c),x,y,z,w,h,d,noise(x,z)*6);
-function makeLocomotive({body='#edac41',roof='#334a43',small=false}={}){
- const g=new THREE.Group();
- box(g,'#293638',0,.38,0,1.65,.34,2.88);
- box(g,body,0,.91,-.2,1.52,.88,2.18);
- box(g,roof,0,1.78,.53,1.64,.24,1.22);
- box(g,body,0,1.32,.53,1.49,.84,1.05);
- box(g,'#719eaa',0,1.43,-.02,1.16,.50,.06,0,true);
- for(const s of [-1,1]){
-  box(g,'#719eaa',s*.753,1.44,.54,.04,.47,.60,0,true);
-  box(g,'#f4d58d',s*.78,.92,-.2,.035,.12,2.16);
-  for(const z of [-.93,.92]){
-   const m=cyl(g,'#263037',s*.78,.36,z,.33,.24);m.rotation.z=Math.PI/2;
-   const hub=cyl(g,'#a49777',s*.92,.36,z,.16,.07);hub.rotation.z=Math.PI/2;
-  }
-  box(g,'#fdf2bd',s*.49,.83,-1.32,.28,.27,.075,0,true);
-  box(g,'#542b28',s*.5,.66,1.28,.22,.21,.05);
- }
- box(g,'#a25b2a',0,.47,-1.39,1.68,.26,.27);
- box(g,'#33413d',0,.91,-1.31,.68,.32,.08);
- for(let j=0;j<4;j++)box(g,'#7c998e',0,.81+j*.06,-1.36,.59,.023,.03);
- cyl(g,roof,0,1.55,-.79,.19,.48);cyl(g,roof,0,1.82,-.79,.27,.11);
- if(small)g.scale.setScalar(.88);
- return g;
-}
-function carriage(){const g=new THREE.Group();box(g,'#29433e',0,.47,0,1.48,.36,2.42);box(g,'#a77942',0,.91,0,1.46,.76,2.26);box(g,'#dcb16a',0,1.34,0,1.55,.14,2.36);for(const s of [-1,1]){for(let j=0;j<5;j++)box(g,'#795832',s*.74,1.01,-.88+j*.44,.075,.65,.09);for(const z of [-.8,.8]){let wheel=cyl(g,'#283438',s*.77,.33,z,.28,.22);wheel.rotation.z=Math.PI/2}}return g}
 function ribbon(g,points,width,y,material,owned){
  const vertices=[],idx=[];
  for(let j=0;j<points.length;j++){
@@ -163,9 +139,8 @@ function tunnelPortal(g,p){
  box(arch,'#aab1a2',0,2.79,1.6,3.85,.42,.28);
 }
 function makeIncoming(p){
- const colors={passenger:'#b64d3d',freight:'#9e5340',express:'#c7684d',maintenance:'#bf873e'};
- const g=new THREE.Group(),engine=makeLocomotive({body:colors[p.kind]});g.add(engine);
- const parts=[engine];for(let i=0;i<p.cars;i++){const car=carriage();g.add(car);parts.push(car)}
+ const kind=TRAFFIC_MODELS[p.kind],g=new THREE.Group(),engine=createTrainModel(kind);g.add(engine);
+ const parts=[engine];for(let i=0;i<p.cars;i++){const car=createTrainModel(kind,{car:true});g.add(car);parts.push(car)}
  return {group:g,parts};
 }
 function forecastIcon(){
@@ -214,7 +189,7 @@ function makeSection(index,seed){
    const x=railX(p.check,p.risk,p),z=-p.check;
    for(const offset of [-.65,.65])box(group,'#a3b4af',x,.22,z+offset,8.8,.14,.13);
    for(let j=0;j<10;j++)box(group,'#866b4e',x-4+j*.89,.12,z,.2,.11,1.9);
-   crossingTrain=makeLocomotive({body:'#d99350',small:true});crossingTrain.rotation.y=Math.PI/2;crossingTrain.position.set(x,0,z);group.add(crossingTrain);
+   crossingTrain=createTrainModel('ember',{small:true});crossingTrain.rotation.y=Math.PI/2;crossingTrain.position.set(x,0,z);group.add(crossingTrain);
    forecast=forecastIcon();forecast.sprite.position.set(x+p.risk*1.9,3.7,z+.3);group.add(forecast.sprite);extra.push(forecast);
   }
   if(p.cargo){cargo=new THREE.Group();cargo.position.set(railX(p.check,p.cargo,p),1.35+railY(p.check,p.cargo,p),-p.check);group.add(cargo);const gem=object(cargo,shared.rock,mat('#f9d06f',true),0,0,0,.60,.65,.60);gem.rotation.z=.5}
@@ -232,7 +207,7 @@ export function createWorldRenderer(input,{cinematic=()=>true,onFallback}={}){
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(58,1,.2,166);
  scene.background=color(PALETTES[0].sky);scene.fog=new THREE.Fog(PALETTES[0].fog,40,114);
  const hemi=new THREE.HemisphereLight('#fff2dc','#4d6e75',2.1),sun=new THREE.DirectionalLight('#fff0cc',2.45);sun.position.set(-15,28,16);scene.add(hemi,sun);
- const train=makeLocomotive(),wagon=carriage();scene.add(train,wagon);
+ const train=createTrainModel(),wagon=createTrainModel('golden',{car:true});scene.add(train,wagon);
  const shadowMaterial=new THREE.MeshBasicMaterial({color:'#20352b',transparent:true,opacity:.20,depthWrite:false});
  const shadowGeo=new THREE.CircleGeometry(1,24);const shadows=[new THREE.Mesh(shadowGeo,shadowMaterial),new THREE.Mesh(shadowGeo,shadowMaterial)];
  for(const s of shadows){s.rotation.x=-Math.PI/2;s.scale.set(1.25,1.9,1);scene.add(s)}
@@ -256,7 +231,7 @@ export function createWorldRenderer(input,{cinematic=()=>true,onFallback}={}){
     const chosen=i===run.target?run.selection:i===base?run.locks[i]:0;
     for(const s of [-1,1])c.highlights[s].visible=chosen===s;
     if(c.crossingTrain){
-     const {position}=crossing(c.p,run.time);c.crossingTrain.position.x=railX(c.p.check,c.p.risk,c.p)+position;
+     const {position}=crossing(c.p,run.time);c.crossingTrain.position.x=railX(c.p.check,c.p.risk,c.p)+position;animateTrainModel(c.crossingTrain,-position,run.time,!motionQuery.matches);
      const delta=Math.max(0,i*LENGTH+c.p.check-run.d)/run.speed;
      c.forecast.update(crossing(c.p,run.time+delta).phase);
      c.forecast.sprite.visible=i===run.target||i===base&&run.lastPass<i;
@@ -277,7 +252,7 @@ export function createWorldRenderer(input,{cinematic=()=>true,onFallback}={}){
     const d=t.d+3.2*j,here=incomingPose(run,p,d),before=incomingPose(run,p,d-.12),after=incomingPose(run,p,d+.12);
     obj.visible=chunks.has(Math.floor(d/LENGTH));
     const yaw=-Math.atan2(after.x-before.x,.24),pitch=Math.atan2(after.y-before.y,Math.hypot(.24,after.x-before.x));
-    obj.position.set(here.x,here.y+.22,run.d-d);obj.rotation.set(-pitch,Math.PI+yaw,0,'YXZ');
+    obj.position.set(here.x,here.y+.22,run.d-d);obj.rotation.set(-pitch,Math.PI+yaw,0,'YXZ');animateTrainModel(obj,-d,run.time,!motionQuery.matches);
    });
   }
   for(const [id,model] of incoming){if(!active.has(id)){scene.remove(model.group);incoming.delete(id)}}
@@ -286,6 +261,7 @@ export function createWorldRenderer(input,{cinematic=()=>true,onFallback}={}){
    obj.position.set(x,y+.22,run.d-z);obj.rotation.set(pitch,-angle,0,'YXZ');shadow.position.set(x,y+.08,run.d-z);shadow.rotation.z=angle;
   }
   pose(train,run.d,shadows[0]);pose(wagon,run.d-3.3,shadows[1]);
+  animateTrainModel(train,run.d,run.time,!motionQuery.matches);animateTrainModel(wagon,run.d-3.3,run.time,false);
   const plan=cameraPlan(run,aspect,motionQuery.matches?'steady':cinematic()),alpha=first?1:1-Math.exp(-Math.max(0,dt)*(plan.overview?8:4.5));
   camPos.set(plan.x,plan.y,plan.z);camera.position.lerp(camPos,alpha);
   camPos.set(plan.lookX,plan.lookY,plan.lookZ);look.lerp(camPos,alpha);camera.lookAt(look);
