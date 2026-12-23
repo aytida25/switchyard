@@ -15,6 +15,7 @@ test('3D game runs in desktop Chromium and controls respond',async({page})=>{
  await expect(page.getByRole('button',{name:'Camera: cinematic. Change camera mode'})).toBeVisible();
  await page.getByRole('button',{name:'Camera: cinematic. Change camera mode'}).click();
  await expect(page.getByRole('button',{name:'Camera: steady. Change camera mode'})).toBeVisible();
+ await page.getByRole('button',{name:'Camera: steady. Change camera mode'}).click();
  await page.screenshot({path:'test-results/desktop-play.png'});
  await page.getByRole('button',{name:'Pause game'}).click();
  await expect(page.getByRole('heading',{name:'Paused'})).toBeVisible();
@@ -22,6 +23,12 @@ test('3D game runs in desktop Chromium and controls respond',async({page})=>{
  await expect(page.locator('#game')).toHaveClass('running');
  // The first junction is always right-safe. Let the train clear it.
  await expect(page.locator('.stat').first().locator('strong')).not.toHaveText('0',{timeout:65000});
+ await expect(page.locator('#game')).toHaveAttribute('data-celebrating','yes');
+ await expect(page.getByRole('status')).toContainText('NEW PERSONAL BEST');
+ await page.waitForTimeout(420);
+ await page.screenshot({path:'test-results/record-celebration.png'});
+ await expect(page.locator('#game')).toHaveAttribute('data-celebrating','no',{timeout:10000});
+ await expect(page.locator('#game')).toHaveClass('running');
  expect(errors).toEqual([]);
 });
 test('mobile touch controls and layout',async({page})=>{
@@ -133,5 +140,36 @@ test('collision plays a cinematic crash before game over and restarts cleanly',a
  await expect(page.locator('.stat').first().locator('strong')).toHaveText('0');
  await page.getByRole('button',{name:'Play again',exact:true}).click();
  await expect(game).toHaveClass('running');
+ expect(errors).toEqual([]);
+});
+
+test('personal best ties do not celebrate, double whistle fires once, later records save',async({page})=>{
+ test.setTimeout(60000);
+ await page.addInitScript(()=>{
+  localStorage.setItem('switchyard-rail-best','1');localStorage.setItem('switchyard-music','off');
+  const original=HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext=function(type,...args){if(type.startsWith('webgl'))return null;return original.call(this,type,...args)};
+  const Audio=window.AudioContext||window.webkitAudioContext,create=Audio.prototype.createOscillator;window.__sweeps=0;window.__celebrations=0;
+  Audio.prototype.createOscillator=function(){const osc=create.call(this),ramp=osc.frequency.exponentialRampToValueAtTime.bind(osc.frequency);osc.frequency.exponentialRampToValueAtTime=(...args)=>{window.__sweeps++;return ramp(...args)};return osc};
+  document.addEventListener('DOMContentLoaded',()=>{let was=false;new MutationObserver(()=>{const active=document.querySelector('#game')?.dataset.celebrating==='yes';if(active&&!was)window.__celebrations++;was=active}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-celebrating']})});
+ });
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('/');await page.getByRole('button',{name:'Play',exact:true}).click();
+ const game=page.locator('#game'),score=page.locator('.stat').first().locator('strong'),signal=page.locator('.next-signal');
+ await page.keyboard.press('ArrowRight');
+ await expect(score).toHaveText('1',{timeout:15000});
+ await expect(game).toHaveAttribute('data-celebrating','no');
+ // The next junction should always be taken along the safe side.
+ if(await signal.getAttribute('data-kind')==='blocked')await page.keyboard.press('Space');
+ await expect(game).toHaveAttribute('data-celebrating','yes',{timeout:15000});
+ await expect(page.getByRole('status')).toContainText('NEW PERSONAL BEST');
+ const saved=await page.evaluate(()=>Number(localStorage.getItem('switchyard-rail-best')));expect(saved).toBeGreaterThan(1);
+ await expect.poll(()=>page.evaluate(()=>window.__sweeps),{timeout:3000}).toBeGreaterThanOrEqual(6);
+ await expect(game).toHaveAttribute('data-celebrating','no',{timeout:8000});
+ await expect(game).toHaveClass('running');
+ if(await signal.getAttribute('data-kind')==='blocked')await page.keyboard.press('Space');
+ await expect.poll(()=>page.evaluate(()=>Number(localStorage.getItem('switchyard-rail-best'))),{timeout:15000}).toBeGreaterThan(saved);
+ expect(await page.evaluate(()=>window.__celebrations)).toBe(1);
+ await expect(game).toHaveAttribute('data-celebrating','no');
  expect(errors).toEqual([]);
 });

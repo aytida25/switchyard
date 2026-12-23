@@ -1,5 +1,6 @@
 import {musicEvents,midiToHz,LOOP_TICKS,TICK_SECONDS} from './music.mjs';
 import {crashSoundPlan} from './crash.mjs';
+import {recordSoundPlan} from './record.mjs';
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const cueNotes={
  switch:[[410,0,.06],[575,.04,.06]],clear:[[630,0,.10],[820,.075,.13]],
@@ -55,8 +56,8 @@ export function createSound(initial=true,initialMusic=true){
  function applyMix(){
   if(!audio||!sfx||!bgm)return;
   param(sfx.gain,fxActive()?1:0);
-  param(bgm.gain,musicActive()?mode==='running'?.48:.37:0,audio.currentTime,mode==='crashing'?.045:.10);
-  if(mode!=='running'||hidden||!enabled){
+  param(bgm.gain,musicActive()?mode==='celebrating'?.14:mode==='running'?.48:.37:0,audio.currentTime,mode==='crashing'?.045:.10);
+  if(mode!=='running'&&mode!=='celebrating'||hidden||!enabled){
    for(const part of [rolling,hiss,motor,pass])if(part)param(part.gain.gain,0);
    nextClack=0;
   }
@@ -124,8 +125,8 @@ export function createSound(initial=true,initialMusic=true){
   if(!fxActive()||!audio||audio.state!=='running')return;
   const t=audio.currentTime;
   if(k==='horn'){horn(detail.pan??0);return}
-  if(k==='crash'){
-   for(const e of crashSoundPlan(detail.speed,detail.reason)){
+  if(k==='crash'||k==='celebrate'){
+   for(const e of k==='celebrate'?recordSoundPlan():crashSoundPlan(detail.speed,detail.reason)){
     if(e.kind==='noise')noiseHit(t+e.at,e.duration,e.volume,e.freq,e.type,sfx,e.endFreq);
     else tone(e.freq,t+e.at,e.duration,e.volume,e.type,sfx,{attack:e.attack,cutoff:e.cutoff,endFreq:e.endFreq});
    }
@@ -137,14 +138,15 @@ export function createSound(initial=true,initialMusic=true){
  function update(speed=0,distance=Infinity,pan=0){
   if(!audio||audio.state!=='running'||disposed)return;
   const t=audio.currentTime; scheduleMusic(t);
-  if(mode!=='running'||!fxActive())return;
-  const mix=railwayMix(speed,true,distance);
+  if(mode!=='running'&&mode!=='celebrating'||!fxActive())return;
+  const mix=railwayMix(speed,speed>0,distance);
   if(t-lastMix>.055){
    lastMix=t;param(rolling.gain.gain,mix.rumble);param(hiss.gain.gain,mix.hiss);
-   param(rolling.filter.frequency,mix.rollingHz);param(motor.osc.frequency,mix.motorHz);param(motor.gain.gain,.014);
+   param(rolling.filter.frequency,mix.rollingHz);param(motor.osc.frequency,mix.motorHz);param(motor.gain.gain,speed>0?.014:0);
    param(pass.gain.gain,mix.passing);param(pass.filter.frequency,clamp(850-distance*22,450,1300));
    if(passPan)param(passPan.pan,clamp(pan,-.85,.85));
   }
+  if(speed<=0){nextClack=0;return}
   if(!nextClack||nextClack<t-.25)nextClack=t+.025;
   while(nextClack<t+.12){
    noiseHit(nextClack,.063,.062,950,'bandpass');tone(115,nextClack,.075,.035,'triangle',sfx,{cutoff:500,attack:.004});

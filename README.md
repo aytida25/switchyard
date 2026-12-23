@@ -1,4 +1,4 @@
-# Switchyard — Railway Junctions v0.11
+# Switchyard — Railway Junctions v0.12
 
 A new prototype based on the original Switchyard 3D, with realistic rail-following oncoming train encounters. No sideways movement: the switch controls the upcoming fork, then the locomotive and its wagon follow the locked route.
 
@@ -28,3 +28,6 @@ npm run preview
 Browser tests: `npx playwright install chromium` and `npm run test:browser` after building.
 
 The 2D original, V0.5 3D preview, and V0.6 traffic experiment are preserved separately.
+
+### Personal-best celebration
+The first score exceeding the saved record in each run triggers a 2.25-second slow-motion sequence, two original steam-whistle calls, musical chimes, steam and confetti. The score is saved immediately, and further improvements are saved without repeating the celebration. A verified-safe simulation step preserves scoring, track choice and train collision rules; the camera returns to overview before the next decision. Steady camera and reduced-motion preferences are respected.

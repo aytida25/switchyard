@@ -53,12 +53,13 @@ function GameOver({state,start,menu}){return <section className="overlay" aria-l
 function SwitchControl({onSwitch}){return <div className="control"><button className="switch-button" onPointerDown={e=>{e.preventDefault();onSwitch()}} onClick={e=>{if(e.detail===0)onSwitch()}}><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><path d="M18 30V14Q18 9 6 5M18 14Q18 9 30 5" stroke="currentColor" fill="none" strokeWidth="4.5" strokeLinecap="round"/><circle cx="18" cy="21" r="3" fill="currentColor"/></svg><span>SWITCH TRACK<small>Tap anywhere or press Space</small></span></button></div>}
 export default function App(){
  const {canvasRef,state,start,menu,switchTrack,pause,toggleSound,toggleMusic,cinematic,rendererMode,toggleCamera}=useSwitchyard();
- return <main id="game" className={state.mode} data-renderer={rendererMode} aria-label="Switchyard endless railway arcade game">
+ return <main id="game" className={state.mode} data-celebrating={state.celebration?"yes":"no"} data-renderer={rendererMode} aria-label="Switchyard endless railway arcade game">
   <canvas ref={canvasRef} id="track" aria-label="Railway gameplay surface. Tap or press Space to switch the upcoming junction." onPointerDown={e=>{e.preventDefault();switchTrack()}}/>
   {state.mode!=='ready'&&<Hud state={state} pause={pause} toggleSound={toggleSound} toggleMusic={toggleMusic} cinematic={cinematic} toggleCamera={toggleCamera} rendererMode={rendererMode}/>}
   {state.mode==='ready'&&<StartMenu onPlay={start} rendererMode={rendererMode} cinematic={cinematic} toggleCamera={toggleCamera} state={state} toggleSound={toggleSound} toggleMusic={toggleMusic}/>}
   {state.tutorial&&<div className="tutorial"><span>TAP TO SWITCH</span><small>Choose before the fork; then the route is locked.</small></div>}
   {state.riskHint&&<div className="risk-hint">AMBER CROSSING · +4 POINTS<br/><small>White needle = arrival; green arc = clear.</small></div>}
+  {state.celebration&&<div className="record-celebration" role="status"><div className="record-emblem" aria-hidden="true"><svg viewBox="0 0 48 48" width="35" height="35"><path d="M10 9h28v9c0 9-6 14-14 14S10 27 10 18V9ZM10 12H3v5c0 6 4 9 10 9m25-14h7v5c0 6-4 9-10 9M24 32v7m-9 2h18" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" fill="none"/><path d="m24 13 2.5 5 5.5.8-4 3.8.9 5.4-4.9-2.6-4.9 2.6.9-5.4-4-3.8 5.5-.8Z" fill="currentColor"/></svg></div><div><span>NEW PERSONAL BEST</span><strong>{state.best.toLocaleString()} <small>POINTS</small></strong></div><div className="record-whistle" aria-hidden="true">CHOO<br/>CHOO!</div></div>}
   <div className={'moment'+(state.feedback?' show':'')} aria-live="polite">{state.feedback}</div>
   {state.mode==='running'&&<SwitchControl onSwitch={switchTrack}/>}
   {state.mode==='paused'&&<PauseMenu resume={pause} menu={menu}/>}

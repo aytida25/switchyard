@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {LENGTH,section,railX,crossing,trainX,trainY,railY,opponent,incomingPose} from './simulation.mjs';
 import {cameraPlan} from './camera.mjs';
 import {crashPose,crashParticles,particlePose,CRASH_DURATION} from './crash.mjs';
+import {recordCamera,recordParticles} from './record.mjs';
 import {createTrainModel,animateTrainModel,TRAFFIC_MODELS} from './trainModels.mjs';
 
 import {buildScenery,DISTRICTS as PALETTES} from './scenery.mjs';
@@ -192,6 +193,24 @@ export function createWorldRenderer(input,{cinematic=()=>true,onFallback}={}){
   mesh.count=0;fx.add(mesh);return mesh;
  });
  const crashTemp=new THREE.Object3D();let crashSpecs=null;
+ const recordMats=[new THREE.MeshBasicMaterial({color:'#fff',toneMapped:false}),new THREE.MeshBasicMaterial({color:'#fff8dd',transparent:true,opacity:.55,depthWrite:false})];
+ const recordColors=['#ffd166','#fff2ba','#eeae42','#83e0c2'].map(c=>new THREE.Color(c));
+ const recordMeshes=[36,12].map((n,i)=>{
+  const m=new THREE.InstancedMesh(crashGeos[i===0?0:2],recordMats[i],n);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.count=0;m.visible=false;fx.add(m);return m;
+ });
+ function drawRecord(run,age){
+  const totals=[0,0],x=trainX(run),y=trainY(run);
+  for(const p of recordParticles(run.seed+run.lastPass*37,age,motionQuery.matches)){
+   const m=recordMeshes[p.kind],i=totals[p.kind]++;
+   crashTemp.position.set(x+p.x,y+p.y,p.z);
+   crashTemp.rotation.set(p.angle*.5,p.angle,p.angle*.8);
+   crashTemp.scale.set(p.size,p.kind===0?p.size*.48:p.size,p.kind===0?p.size*1.9:p.size);
+   crashTemp.updateMatrix();m.setMatrixAt(i,crashTemp.matrix);
+   if(!p.kind)m.setColorAt(i,recordColors[p.color]);
+  }
+  recordMeshes.forEach((m,i)=>{m.count=totals[i];m.visible=totals[i]>0;if(totals[i]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}});
+ }
+
  function applyWreck(obj,pose,shadow=null){
   obj.position.x+=pose.x;obj.position.y+=pose.y;obj.position.z+=pose.z;
   obj.rotation.y+=pose.yaw;obj.rotation.z+=pose.roll;obj.rotation.x+=pose.pitch;
@@ -216,8 +235,8 @@ export function createWorldRenderer(input,{cinematic=()=>true,onFallback}={}){
  function resize(){const w=input.clientWidth,h=input.clientHeight;if(w<1||h<1)return;aspect=w/h;camera.aspect=aspect;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
  const observer=new ResizeObserver(resize);observer.observe(input);resize();
  function clearChunks(){for(const c of chunks.values()){scene.remove(c.group);c.dispose()}chunks.clear();for(const train of incoming.values())scene.remove(train.group);incoming.clear()}
- function reset(){clearChunks();seed=null;first=true;wasReady=null;crashSpecs=null;for(const mesh of crashMeshes){mesh.count=0;mesh.visible=false}for(const p of particles)fx.remove(p.mesh);particles.length=0}
- function draw(run,mode,time,dt,crashAge=0){
+ function reset(){clearChunks();seed=null;first=true;wasReady=null;crashSpecs=null;for(const mesh of [...crashMeshes,...recordMeshes]){mesh.count=0;mesh.visible=false}for(const p of particles)fx.remove(p.mesh);particles.length=0}
+ function draw(run,mode,time,dt,crashAge=0,recordAge=-1){
   if(disposed)return;
   if(seed!==run.seed){clearChunks();seed=run.seed;first=true}
   const base=Math.floor(run.d/LENGTH),wreck=run.dead&&run.crash?crashPose(crashAge,run.speed,run.crash.hitWagon,run.crash.direction,motionQuery.matches):null;
@@ -262,21 +281,22 @@ export function createWorldRenderer(input,{cinematic=()=>true,onFallback}={}){
   pose(train,run.d,shadows[0]);pose(wagon,run.d-3.3,shadows[1]);
   animateTrainModel(train,run.d,mode==='ready'?time:run.time,!motionQuery.matches&&!run.dead);animateTrainModel(wagon,run.d-3.3,run.time,false);
   if(wreck){applyWreck(train,wreck.engine,shadows[0]);applyWreck(wagon,wreck.wagon,shadows[1]);}
-  drawCrash(run,crashAge);
+  drawCrash(run,crashAge);drawRecord(run,recordAge);
   const ready=mode==='ready';
   // A showcase camera is used only on the menu. Starting or resuming gameplay
   // uses the exact pre-existing junction camera plan.
   if(wasReady!==ready){first=true;wasReady=ready}
   const t=motionQuery.matches?0:Math.sin(time*.25),portrait=aspect<.85;
-  const plan=ready?(portrait?{x:7+t*.6,y:6.0,z:9.7,lookX:.1,lookY:-1.0,lookZ:-1.8,fov:59,overview:false}:
+  let plan=ready?(portrait?{x:7+t*.6,y:6.0,z:9.7,lookX:.1,lookY:-1.0,lookZ:-1.8,fov:59,overview:false}:
     {x:10.5+t*1.1,y:6.1,z:11.7,lookX:-4.6,lookY:.7,lookZ:-2.3,fov:51,overview:false}):
     cameraPlan(run,aspect,motionQuery.matches?'steady':cinematic());
+  if(recordAge>=0&&!wreck)plan=recordCamera(run,aspect,plan,recordAge,motionQuery.matches,cinematic()==='steady');
   if(wreck&&wreck.cameraMix){
    const c=run.crash,focusZ=run.d-c.impactZ,portrait=aspect<.85,m=wreck.cameraMix;
    const target={x:c.impactX+c.direction*(portrait?6.4:8.1),y:c.impactY+(portrait?10.4:7.1),z:focusZ+(portrait?12.2:10.4),lookX:c.impactX,lookY:c.impactY+.7,lookZ:focusZ+1.25,fov:portrait?56:49};
    for(const k of ['x','y','z','lookX','lookY','lookZ','fov'])plan[k]=THREE.MathUtils.lerp(plan[k],target[k],m);
   }
-  const alpha=first?1:1-Math.exp(-Math.max(0,dt)*(wreck?9:plan.overview?8:4.5));
+  const alpha=first?1:1-Math.exp(-Math.max(0,dt)*(wreck||recordAge>=0?9:plan.overview?8:4.5));
   camPos.set(plan.x,plan.y,plan.z);camera.position.lerp(camPos,alpha);
   camPos.set(plan.lookX,plan.lookY,plan.lookZ);look.lerp(camPos,alpha);camera.lookAt(look);
   camera.fov=first?plan.fov:THREE.MathUtils.lerp(camera.fov,plan.fov,alpha);camera.updateProjectionMatrix();
@@ -295,5 +315,5 @@ export function createWorldRenderer(input,{cinematic=()=>true,onFallback}={}){
  }
  function burst(x,z,count,type,time){for(let i=0;i<count;i++){const m=new THREE.Mesh(particleGeo,particleMats[type==='crash'?2:i%2]);fx.add(m);particles.push({mesh:m,x,z,y:1.2,vx:(noise(i,time)-.5)*6,vz:(noise(i,time,7)-.5)*5,vy:2+noise(i,time,8)*5,age:0,life:.5+noise(i,time,3)*.6})}}
  const lost=e=>{e.preventDefault();onFallback?.()};canvas.addEventListener('webglcontextlost',lost);
- return {draw,reset,burst,dispose(){if(disposed)return;disposed=true;observer.disconnect();canvas.removeEventListener('webglcontextlost',lost);reset();shadowGeo.dispose();shadowMaterial.dispose();particleGeo.dispose();for(const m of particleMats)m.dispose();for(const m of crashMeshes)m.dispose();for(const g of crashGeos)g.dispose();for(const m of crashMats)m.dispose();sun.shadow.dispose();renderer.dispose();canvas.remove()}};
+ return {draw,reset,burst,dispose(){if(disposed)return;disposed=true;observer.disconnect();canvas.removeEventListener('webglcontextlost',lost);reset();shadowGeo.dispose();shadowMaterial.dispose();particleGeo.dispose();for(const m of particleMats)m.dispose();for(const m of [...crashMeshes,...recordMeshes])m.dispose();for(const m of recordMats)m.dispose();for(const g of crashGeos)g.dispose();for(const m of crashMats)m.dispose();sun.shadow.dispose();renderer.dispose();canvas.remove()}};
 }

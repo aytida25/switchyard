@@ -100,3 +100,18 @@ h1,h2,p{margin:0}h1{font-weight:1000;font-size:clamp(43px,9vw,65px);line-height:
 .menu-settings{gap:6px}
 .menu-settings button{padding:8px;min-width:0;gap:4px}
 @media(max-width:390px){.tools{gap:4px}.icon-button{width:32px;height:34px}.menu-settings button{font-size:10px;padding:7px 6px}.menu-settings{gap:5px}}
+
+/* A brief, non-modal celebration. Controls and signals stay available. */
+.record-celebration{position:absolute;z-index:3;pointer-events:none;left:50%;top:clamp(115px,23%,180px);transform:translateX(-50%);display:flex;align-items:center;gap:11px;width:max-content;max-width:calc(100% - 22px);padding:10px 16px;background:linear-gradient(120deg,#263b25f5,#172b24f0);border:1.5px solid #ffdc80;border-radius:16px;color:#ffe5a1;box-shadow:0 5px #836633,0 10px 35px #15271c75;animation:record-in .42s cubic-bezier(.2,.8,.2,1) both}
+.record-emblem{display:grid;place-items:center;color:#f9ce70;width:48px;height:48px;background:#f5c05e1b;border:1px solid #e2bc6c80;border-radius:50%;flex:none}
+.record-celebration span{display:block;font-size:10px;letter-spacing:.13em;font-weight:900;white-space:nowrap}
+.record-celebration strong{display:block;font-size:clamp(25px,5vw,34px);line-height:1.07;color:#fff3cc;font-variant-numeric:tabular-nums;font-weight:1000;white-space:nowrap}
+.record-celebration small{font-size:10px;letter-spacing:.09em;color:#d1b980;font-weight:750}
+.record-whistle{font-size:12px;line-height:1.12;font-weight:950;color:#fbd574;transform:rotate(7deg);border-left:1px solid #dbc58455;padding-left:11px;animation:whistle-pop .65s .16s ease-out both}
+[data-celebrating="yes"] .stat.best{border-color:#ffe38d;background:#38482e;box-shadow:0 0 18px #fbe29c40}
+[data-celebrating="yes"] .moment{opacity:0}
+@keyframes record-in{from{opacity:0;transform:translate(-50%,-8px) scale(.94)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes whistle-pop{0%,20%{opacity:0;transform:rotate(7deg) scale(.85)}40%,100%{opacity:1;transform:rotate(7deg) scale(1)}}
+@media(max-width:650px){.record-celebration{top:max(184px,24%);padding:9px 12px;gap:9px}.record-emblem{width:39px;height:39px}.record-emblem svg{width:28px;height:28px}}
+@media(orientation:landscape) and (max-height:500px){.record-celebration{top:92px;padding:6px 12px;gap:8px}.record-emblem{width:34px;height:34px}.record-emblem svg{width:26px;height:26px}.record-celebration strong{font-size:24px}}
+@media(prefers-reduced-motion:reduce){.record-celebration,.record-whistle{animation:none!important}}

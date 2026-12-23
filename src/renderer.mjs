@@ -1,11 +1,12 @@
 import { LENGTH,stageAt,railX,section,crossing,trainX,createRun,opponent,incomingPose } from './simulation.mjs';
 import {crashPose,crashParticles,particlePose} from './crash.mjs';
+import {recordParticles} from './record.mjs';
 
 /** 2D renderer. A future Three.js renderer can implement this same interface. */
 export function createCanvasRenderer(canvas) {
 const ctx=canvas.getContext('2d');
 let run=createRun(1),mode='ready',W=1,H=1,sx=1,sy=1,cy=1,dpr=1,now=0,particles=[];
-let partCache=new Map(),wreckAge=0,crashSpecs=null;
+let partCache=new Map(),wreckAge=0,recordAge=-1,crashSpecs=null;
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 const partAt=i=>{if(!partCache.has(i))partCache.set(i,section(run.seed,i));return partCache.get(i)};
 const wind=(a,b,c=0)=>{let n=Math.sin(a*127.13+b*311.77+c*74.21)*43758.5453;return n-Math.floor(n)};
@@ -212,17 +213,25 @@ function crashEffects(){
  }
  ctx.globalAlpha=1;
 }
-function drawFrame(dt){if(W<2||H<2)return;if(partCache.size>32){const current=Math.floor(run.d/LENGTH);for(const i of partCache.keys())if(i<current-4)partCache.delete(i)}ctx.setTransform(dpr,0,0,dpr,0,0);ground();track();train();effects(dt);crashEffects();
+function recordEffects(){
+ const [x,y]=pt(trainX(run),run.d),colors=['#ffd166','#fff2ba','#eeae42','#83e0c2'];
+ for(const p of recordParticles(run.seed+run.lastPass*37,recordAge,reduced.matches)){
+  const px=x+p.x*sx,py=y+p.z*sy-p.y*sy*.65;
+  if(p.kind===1){ctx.globalAlpha=.53;circle(px,py,p.size*sx,'#fff8dd');ctx.globalAlpha=1}
+  else{ctx.save();ctx.translate(px,py);ctx.rotate(p.angle);ctx.fillStyle=colors[p.color];ctx.fillRect(-p.size*sx,-p.size*sx*.3,p.size*sx*2,p.size*sx*.6);ctx.restore()}
+ }
+}
+function drawFrame(dt){if(W<2||H<2)return;if(partCache.size>32){const current=Math.floor(run.d/LENGTH);for(const i of partCache.keys())if(i<current-4)partCache.delete(i)}ctx.setTransform(dpr,0,0,dpr,0,0);ground();track();train();effects(dt);crashEffects();recordEffects();
  const vignette=ctx.createRadialGradient(W/2,H*.50,H*.12,W/2,H*.5,Math.max(W,H)*.69);vignette.addColorStop(.30,'#0c261d00');vignette.addColorStop(1,'#0b241e63');ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H)}
 
-function renderState(nextRun,nextMode,time,dt,crashAge=0){
+function renderState(nextRun,nextMode,time,dt,crashAge=0,celebrationAge=-1){
  if(run.seed!==nextRun.seed){partCache.clear();particles=[];crashSpecs=null}
- run=nextRun;mode=nextMode;now=time;wreckAge=crashAge;drawFrame(dt);
+ run=nextRun;mode=nextMode;now=time;wreckAge=crashAge;recordAge=celebrationAge;drawFrame(dt);
 }
 return {
  draw:renderState,
  burst(x,z,count,type,time){now=time;addParticles(x,z,count,type)},
- reset(){partCache.clear();particles=[];crashSpecs=null},
+ reset(){partCache.clear();particles=[];crashSpecs=null;recordAge=-1},
  dispose(){observer.disconnect();window.removeEventListener('resize',resize)}
 };
 }
