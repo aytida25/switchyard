@@ -33,3 +33,11 @@ h1,h2,p{margin:0}h1{font-weight:1000;font-size:clamp(43px,9vw,65px);line-height:
 @media(orientation:landscape) and (max-height:500px){.risk-hint{bottom:67px;padding:5px 9px}.run-detail{margin:0 0 7px}.start-card>p{font-size:14px}}
 .next-signal{width:max-content;max-width:calc(100% - 20px);white-space:nowrap}.next-signal .signal-dot{flex:none}
 #root{width:100%;height:100%}
+.world-canvas{pointer-events:none}
+.camera-button{display:grid;place-items:center}
+.camera-button[aria-pressed="true"]{color:#ffdc82;border-color:#c6b670}
+.camera-button[aria-pressed="false"]{opacity:.64}
+.mode-label{font-size:11px;color:#f8d27a;letter-spacing:.08em}
+#game[data-renderer="3D"] .overlay{background:linear-gradient(#102b2518,#102b2570);backdrop-filter:blur(1px)}
+#game[data-renderer="3D"] .start-card{background:linear-gradient(155deg,#203b31f4,#102b26f7)}
+@media(max-width:360px){.tools{gap:4px}.icon-button{width:33px;height:33px}}

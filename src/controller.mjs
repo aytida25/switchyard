@@ -60,7 +60,7 @@ export function createGameController(canvas,onChange,{rendererFactory=createCanv
   raf=requestAnimationFrame(frame);
  }
  function keydown(e){
-  if(e.repeat||e.target?.id==='sound')return;
+  if(e.repeat||e.target?.id==='sound'||e.target?.classList?.contains('camera-button'))return;
   if(['Space','ArrowLeft','ArrowRight'].includes(e.code)){
    e.preventDefault();
    if(mode==='paused'){pause();return}
