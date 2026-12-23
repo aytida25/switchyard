@@ -41,3 +41,6 @@ h1,h2,p{margin:0}h1{font-weight:1000;font-size:clamp(43px,9vw,65px);line-height:
 #game[data-renderer="3D"] .overlay{background:linear-gradient(#102b2518,#102b2570);backdrop-filter:blur(1px)}
 #game[data-renderer="3D"] .start-card{background:linear-gradient(155deg,#203b31f4,#102b26f7)}
 @media(max-width:360px){.tools{gap:4px}.icon-button{width:33px;height:33px}}
+.next-signal[data-kind="blocked"] .signal-dot{animation:traffic-warning .7s ease-in-out infinite alternate}
+@keyframes traffic-warning{from{box-shadow:0 0 4px #f78a6c88}to{box-shadow:0 0 12px #ff7964}}
+@media(prefers-reduced-motion:reduce){.next-signal[data-kind="blocked"] .signal-dot{animation:none}}

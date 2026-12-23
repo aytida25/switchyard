@@ -1,32 +1,31 @@
-import { STAGES,pace,section,createRun,choose,trainX,step } from './simulation.mjs';
-import {createCanvasRenderer} from './renderer.mjs';
+import { STAGES,pace,section,createRun,choose,trainX,step,upcoming } from './simulation.mjs';
+import {createTraffic2D as createCanvasRenderer} from './traffic2d.mjs';
 import {createSound} from './sound.mjs';
 const read=(key,fallback)=>{try{return localStorage.getItem(key)??fallback}catch{return fallback}};
 const write=(key,value)=>{try{localStorage.setItem(key,String(value))}catch{}};
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
-export const initialSnapshot={mode:'ready',score:0,best:0,stage:1,stageName:'Forest',pace:'1.0×',progress:0,nextSide:'LEFT',kind:'clear',sound:true,tutorial:false,riskHint:false,feedback:'',record:false,reason:'',risky:0};
+export const initialSnapshot={mode:'ready',score:0,best:0,stage:1,stageName:'Forest',pace:'1.0×',progress:0,nextSide:'LEFT',traffic:true,kind:'clear',sound:true,tutorial:false,riskHint:false,feedback:'',record:false,reason:'',risky:0};
 
 /** One imperative, frame-rate-independent controller. React receives only UI snapshots. */
 export function createGameController(canvas,onChange,{rendererFactory=createCanvasRenderer}={}){
- let best=Math.max(0,Number(read('switchyard-best',0))||0),sound=read('switchyard-sound','on')!=='off',learned=read('switchyard-learned','no')==='yes',riskLearned=read('switchyard-timing-learned','no')==='yes';
- let run=createRun(1),mode='ready',last=0,now=0,record=false,toastUntil=0,overAt=0,nextSeed=1,feedback='',nextUpdate=0,raf=0,disposed=false;
+ let best=Math.max(0,Number(read('switchyard-traffic-best',0))||0),sound=read('switchyard-sound','on')!=='off',learned=read('switchyard-traffic-learned','no')==='yes',riskLearned=read('switchyard-timing-learned','no')==='yes';
+ let lastWarning=-1;let run=createRun(1),mode='ready',last=0,now=0,record=false,toastUntil=0,overAt=0,nextSeed=1,feedback='',nextUpdate=0,raf=0,disposed=false;
  const renderer=rendererFactory(canvas),audio=createSound(sound);
  const cue=k=>audio.play(k);
  function publish(){
   if(disposed)return;
-  const part=section(run.seed,run.target),side=run.selection;
-  const kind=part.risk===side?'timed':part.hazard===side?'blocked':'clear';
-  const nextSide=(side<0?'LEFT':'RIGHT')+(kind==='timed'?' · TIMED +4':kind==='blocked'?' · BLOCKED':part.cargo===side?' · CARGO +2':' · CLEAR');
+  const {part,side,kind,traffic}=upcoming(run);
+  const nextSide=(side<0?'LEFT':'RIGHT')+(kind==='timed'?' · TIMED +4':kind==='blocked'?' · TRAIN AHEAD':part.cargo===side?' · CARGO +2':' · CLEAR');
   const p=pace(run.speed);
-  onChange({mode,score:run.score,best,stage:run.stage+1,stageName:STAGES[run.stage%STAGES.length],pace:p.label,progress:p.progress,nextSide,kind,sound,tutorial:mode==='running'&&!learned,riskHint:mode==='running'&&!!part.risk&&learned&&!riskLearned,feedback,record,reason:run.reason,risky:run.risky});
+  onChange({mode,score:run.score,best,stage:run.stage+1,stageName:STAGES[run.stage%STAGES.length],pace:p.label,progress:p.progress,nextSide,kind,traffic,sound,tutorial:mode==='running'&&!learned,riskHint:mode==='running'&&!!part.risk&&learned&&!riskLearned,feedback,record,reason:run.reason,risky:run.risky});
  }
  function show(next){mode=next;publish()}
  function toast(text){feedback=text;toastUntil=now+1.35}
- function start(){audio.unlock();run=createRun(nextSeed++);renderer.reset();record=false;toastUntil=0;feedback='';last=performance.now();show('running');cue('switch')}
+ function start(){audio.unlock();run=createRun(nextSeed++);renderer.reset();record=false;lastWarning=-1;toastUntil=0;feedback='';last=performance.now();show('running');cue('switch')}
  function menu(){run=createRun(nextSeed);renderer.reset();feedback='';toastUntil=0;show('ready')}
  function action(){
   audio.unlock();if(mode==='ready')start();
-  else if(mode==='running'){choose(run);if(!learned){learned=true;write('switchyard-learned','yes')}publish()}
+  else if(mode==='running'){choose(run);if(!learned){learned=true;write('switchyard-traffic-learned','yes')}publish()}
   else if(mode==='over'&&now-overAt>.28)start()
  }
  function pause(){if(mode==='running'){feedback='';show('paused')}else if(mode==='paused'){audio.unlock();last=performance.now();show('running')}}
@@ -38,8 +37,9 @@ export function createGameController(canvas,onChange,{rendererFactory=createCanv
    if(e.type==='lock'&&section(run.seed,e.index).risk&&!riskLearned){riskLearned=true;write('switchyard-timing-learned','yes')}
    if(e.type==='clear'){
     burst(e.timed?20:10,e.bonus?'cargo':'clear');
-    const newRecord=run.score>best;if(newRecord){best=run.score;write('switchyard-best',best)}
-    if(e.timed){toast('+4 · TIMED CROSSING');cue('risk')}
+    const newRecord=run.score>best;if(newRecord){best=run.score;write('switchyard-traffic-best',best)}
+    if(e.near){toast('+3 · NEAR MISS!');cue('risk')}
+    else if(e.timed){toast('+4 · TIMED CROSSING');cue('risk')}
     else if(e.bonus){toast('+3 · BONUS CARGO');cue('clear')}
     else if(newRecord&&!record){toast('NEW BEST!');cue('record')}
     else cue('clear');
@@ -53,7 +53,7 @@ export function createGameController(canvas,onChange,{rendererFactory=createCanv
  function frame(ms){
   if(disposed)return;
   now=ms/1000;const dt=last?clamp((ms-last)/1000,0,.07):0;last=ms;
-  if(mode==='running'){step(run,dt);if(run.events.length)processEvents();if(now>=nextUpdate){publish();nextUpdate=now+.16}}
+  if(mode==='running'){step(run,dt);const warning=upcoming(run);if(warning.kind==='blocked'&&warning.part.index!==lastWarning&&warning.part.index*26+warning.part.check-run.d<19){lastWarning=warning.part.index;cue('horn')}if(run.events.length)processEvents();if(now>=nextUpdate){publish();nextUpdate=now+.16}}
   if(mode==='crashing'&&now>=overAt){overAt=now;show('over')}
   if(toastUntil&&now>toastUntil){feedback='';toastUntil=0;publish()}
   renderer.draw(run,mode,now,mode==='paused'?0:dt);

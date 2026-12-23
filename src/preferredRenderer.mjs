@@ -1,5 +1,5 @@
 import {createWorldRenderer} from './world3d.mjs';
-import {createCanvasRenderer} from './renderer.mjs';
+import {createTraffic2D as createCanvasRenderer} from './traffic2d.mjs';
 export function createPreferredRenderer(canvas,{cinematic=()=>true,onMode=()=>{}}={}){
  let renderer,disposed=false;
  function fallback(){if(disposed)return;renderer?.dispose();renderer=createCanvasRenderer(canvas);onMode('2D')}

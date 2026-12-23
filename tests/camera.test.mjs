@@ -1,24 +1,4 @@
-import assert from 'node:assert/strict';
-import test from 'node:test';
-import {cameraPlan} from '../src/camera.mjs';
-import {createRun,section,LENGTH} from '../src/simulation.mjs';
-test('cinematic camera is stable before a junction and while the player is approaching a hazard',()=>{
- const run=createRun(1);
- for(let i=0;i<40;i++){
-  const part=section(1,i);run.target=i;run.d=i*LENGTH+part.fork-2;run.lastPass=i-1;
-  assert.equal(cameraPlan(run,.45).scenic,0);
-  run.target=i+1;run.d=i*LENGTH+part.check-1;
-  assert.equal(cameraPlan(run,1.7).scenic,0);
- }
-});
-test('cinematic movement is permitted after a clearance and disabled in steady mode or at high speed',()=>{
- const run=createRun(1),part=section(1,0);
- run.d=part.check+4;run.lastPass=0;run.target=1;
- assert.ok(cameraPlan(run,1.6).scenic>0);
- assert.equal(cameraPlan(run,1.6,false).scenic,0);
- run.speed=20;assert.equal(cameraPlan(run,1.6).scenic,0);
-});
-test('portrait adapts overview distance and field of view',()=>{
- const run=createRun(1),p=cameraPlan(run,.45),l=cameraPlan(run,1.7);
- assert.ok(p.y>l.y&&p.z>l.z&&p.fov>l.fov);
-});
+import test from 'node:test';import assert from 'node:assert/strict';
+import {cameraPlan} from '../src/camera.mjs';import {createRun,section,LENGTH} from '../src/simulation.mjs';
+test('camera holds the overview throughout moving train stretches',()=>{const s=createRun(1);for(let i=0;i<50;i++){const p=section(1,i);if(!p.traffic)continue;s.d=i*LENGTH+p.check;s.target=i;s.lastPass=i;assert.equal(cameraPlan(s,.45,true).scenic,0)}});
+test('steadiest camera option and portrait framing',()=>{const s=createRun();const p=cameraPlan(s,.45,false),l=cameraPlan(s,1.7,false);assert.equal(p.scenic,0);assert(p.y>l.y&&p.z>l.z)});

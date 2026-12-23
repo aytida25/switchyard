@@ -9,7 +9,7 @@ export function cameraPlan(run,aspect,cinematic=true){
  const ahead=run.target*LENGTH+next.fork-run.d;
  const local=run.d-index*LENGTH;
  const portrait=clamp((1-aspect)*1.1,0,.67);
- const safeWindow=part&&run.lastPass>=index&&ahead>Math.max(10,run.speed*.95)
+ const safeWindow=part&&!part.traffic&&!next.traffic&&run.lastPass>=index&&ahead>Math.max(10,run.speed*.95)
    ?smooth((local-part.check)/3)*smooth((ahead-Math.max(10,run.speed*.95))/5)
    :0;
  const scenic=cinematic?safeWindow:0;

@@ -1,6 +1,16 @@
-# Switchyard 3D — v0.5 prototype
+# Switchyard Traffic — v0.6 experiment
 
-An original endless railway game, built with React, Vite and Three.js. The previous 2D game is preserved. This version adds a real WebGL renderer and camera director while retaining deterministic one-tap gameplay.
+An alternate version of Switchyard 3D, built with React, Vite and Three.js. The original 2D game and v0.5 preview stay unchanged.
+
+## Gameplay
+- Two parallel tracks for free lane dodging alternating with branching junctions.
+- Opposing trains move continuously at varying speeds, some with wagons. The same positions drive collision and visuals.
+- Tap anywhere or Space to toggle tracks. Swipe sideways or press the left/right arrows to choose a track. At junctions, select before the fork. Use the camera button for steady or cinematic view.
+- Avoid the entire length of each train; close successful dodges award bonus points. Timed amber crossings and cargo routes remain available at junctions.
+- The dynamic camera holds an overview for traffic zones and returns to scenic transitions in safe junction intervals.
+- Fallback 2D renderer supports the same traffic simulation. Scores are saved separately from the previous version.
+
+Opponent speed follows a fraction of the player's world speed. This makes traffic flow faster at later stages and preserves predictable, survivable encounter spacing without an independent physics timeline.
 
 ## Run locally
 
@@ -12,21 +22,4 @@ npm run build
 npm run preview
 ```
 
-Browser checks: `npx playwright install chromium`, then `npm run test:browser` after building.
-
-## Controls
-
-Tap anywhere on the gameplay surface, use the Switch Track button, or press Space. Left/right arrows choose the upcoming branch directly. Green: clear. Red: blocked. Amber: timed crossing (arrive while the forecast needle is green). Camera icon toggles dynamic/steady view, and Escape or P pauses. High scores and settings are stored locally. Unsupported WebGL automatically falls back to the original Canvas 2D renderer.
-
-## What is new
-
-- Original low-poly 3D locomotive and wagon, rails and sleepers, signs and hazards.
-- Forest, freight yard, snowy viaducts and neon city scenery; milestones reuse the existing progression.
-- Cinematic camera automatically returns to an elevated, readable overview for upcoming choices. The steady option and system reduced-motion preference disable scenic shifts.
-- Recycled section meshes, batched static geometry, floating origin, capped render resolution, fog and lighting.
-- Existing score, speed, timed crossings and pause logic remain unchanged.
-
-## Architecture
-
-React HUD lives in App.jsx. Simulation, controller and renderer are independent.
-Three.js is used directly through the renderer interface, so the React UI does not rerender at 60fps. `camera.mjs` is a pure camera policy and `world3d.mjs` implements the WebGL renderer. `preferredRenderer.mjs` manages the 2D fallback. The 3D prototype remains an experimental preview.
+Browser checks: install Chromium with `npx playwright install chromium` and run `npm run test:browser` after the build.

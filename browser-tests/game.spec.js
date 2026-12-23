@@ -24,7 +24,11 @@ test('mobile touch controls and layout',async({page})=>{
  await page.goto('/');
  await expect(page.locator('#game')).toHaveAttribute('data-renderer','3D');
  await page.getByRole('button',{name:'Play',exact:true}).click();
- await page.locator('.switch-button').click();
+ const surface=await page.locator('#track').boundingBox();
+ await page.mouse.move(surface.x+surface.width*.3,surface.y+surface.height*.5);
+ await page.mouse.down();
+ await page.mouse.move(surface.x+surface.width*.68,surface.y+surface.height*.5,{steps:5});
+ await page.mouse.up();
  await expect(page.locator('.next-signal')).toContainText('RIGHT');
  await page.screenshot({path:'test-results/mobile-play.png'});
  const bounds=await page.locator('.switch-button').boundingBox();

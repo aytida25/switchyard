@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {LENGTH,section,railX,crossing,trainX} from './simulation.mjs';
+import {LENGTH,section,railX,crossing,trainX,opponent,laneAt,upcoming} from './simulation.mjs';
 import {cameraPlan,clamp} from './camera.mjs';
 
 const PALETTES=[
@@ -57,7 +57,7 @@ function ribbon(g,points,width,y,material,owned){
 }
 function sample(part,side,from,to,offset=0){const n=Math.max(2,Math.ceil((to-from)*3));return Array.from({length:n+1},(_,j)=>{const d=from+(to-from)*j/n;return {x:part?railX(d,side,part)+offset:offset,z:-d}})}
 function tracks(g,p,owned){
- const paths=p?[[0,0,p.fork],[1,p.fork,24.6],[-1,p.fork,24.6],[0,24.6,LENGTH]]:[[0,0,LENGTH]];
+ const paths=p?[[0,0,p.fork],[1,p.fork,p.end],[-1,p.fork,p.end],[0,p.end,LENGTH]].filter(([,a,b])=>b-a>.01):[[0,0,LENGTH]];
  const marks=[];
  for(const [side,from,to] of paths){
   const pts=sample(p,side,from,to);
@@ -76,7 +76,7 @@ function tracks(g,p,owned){
  marks.forEach((m,i)=>{temp.position.set(m.x,.115,m.z);temp.rotation.y=m.angle;temp.scale.set(1.92,.14,.23);temp.updateMatrix();sleepers.setMatrixAt(i,temp.matrix)});
  g.add(sleepers);
  const highlights={};
- if(p){for(const side of [-1,1]){let m=ribbon(g,sample(p,side,p.fork+.12,24.3),.49,.286,mat('#ffe17a',true),owned);m.visible=false;highlights[side]=m}}
+ if(p){for(const side of [-1,1]){let m=ribbon(g,sample(p,side,p.fork+.12,p.end-.12),.49,.286,mat('#ffe17a',true),owned);m.visible=false;highlights[side]=m}}
  return highlights;
 }
 function signal(g,status,x,z){
@@ -135,13 +135,13 @@ function terrain(g,index,p){
   for(const z of [-3,-21]){box(g,'#c9b99b',s*9.5,.49,z,.16,.98,.16);box(g,'#394e46',s*9.5,.97,z,.32,.14,.32)}
  }
 }
-function placeHazard(g,p){
- if(!p.hazard)return;
- const x=railX(p.check,p.hazard,p),z=-p.check;
- if(p.kind==='stalled'){const t=makeLocomotive({body:'#ac574a'});t.position.set(x,0,z);t.rotation.y=Math.PI;g.add(t)}
- else if(p.kind==='crate'){for(const side of [-1,1]){box(g,'#9f6b3e',x+side*.42,.51,z,.77,1,1.15);box(g,'#d49f60',x+side*.42,1.02,z,.82,.10,1.20)}}
- else {box(g,'#423839',x,.30,z,2.1,.59,1.0);for(let i=0;i<5;i++)box(g,i%2?'#d7b65c':'#b65345',x-.8+i*.4,.64,z,.36,.16,.8)}
- box(g,'#ee6250',x,.88,z+1.11,2.25,.16,.22,0,true);
+function makeOpponent(p){
+ const group=new THREE.Group();
+ const palette=['#c25545','#af4d43','#b75c4e','#9e4750'];
+ const engine=makeLocomotive({body:palette[p.stage.theme]});group.add(engine);
+ const cars=[];
+ for(let j=0;j<p.cars;j++){const c=carriage();group.add(c);cars.push(c)}
+ return {group,engine,cars};
 }
 function forecastIcon(){
  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;
@@ -180,11 +180,17 @@ function makeSection(index,seed){
  const highlights=tracks(group,p,owned);
  let crossingTrain=null,forecast=null,cargo=null;
  if(p){
-  for(const s of [-1,1]){
+  if(!p.traffic)for(const s of [-1,1]){
    const d=p.fork+(p.check-p.fork)*.55,x=railX(d,s,p);
    signal(group,p.risk===s?'timed':p.hazard===s?'blocked':'clear',x+s*1.48,-d);
   }
-  placeHazard(group,p);
+  // Crossovers make the arcade lane-change stretches visually distinct.
+  if(p.traffic&&p.traffic!=='exit'){
+   const points=[];
+   const z0=p.traffic==='enter'?10:2;
+   for(let j=0;j<=20;j++)points.push({x:-3.65+7.3*j/20,z:-(z0+8*j/20)});
+   for(const offset of [-.68,.68])ribbon(group,points.map(v=>({x:v.x+offset,z:v.z})),.11,.23,mat('#9ca8a1'),owned);
+  }
   if(p.risk){
    const x=railX(p.check,p.risk,p),z=-p.check;
    for(const offset of [-.65,.65])box(group,'#a3b4af',x,.22,z+offset,8.8,.14,.13);
@@ -211,14 +217,14 @@ export function createWorldRenderer(input,{cinematic=()=>true,onFallback}={}){
  const shadowMaterial=new THREE.MeshBasicMaterial({color:'#20352b',transparent:true,opacity:.20,depthWrite:false});
  const shadowGeo=new THREE.CircleGeometry(1,24);const shadows=[new THREE.Mesh(shadowGeo,shadowMaterial),new THREE.Mesh(shadowGeo,shadowMaterial)];
  for(const s of shadows){s.rotation.x=-Math.PI/2;s.scale.set(1.25,1.9,1);scene.add(s)}
- const chunks=new Map();let seed=null,aspect=1,first=true,disposed=false;
+ const chunks=new Map(),opponentMeshes=new Map();let seed=null,aspect=1,first=true,disposed=false;
  const look=new THREE.Vector3(),targetColor=new THREE.Color(),camPos=new THREE.Vector3();
  const fx=new THREE.Group();scene.add(fx);const particles=[];
  const particleGeo=new THREE.BoxGeometry(.15,.15,.15),particleMats=[new THREE.MeshBasicMaterial({color:'#ffd66e'}),new THREE.MeshBasicMaterial({color:'#f8f4c1'}),new THREE.MeshBasicMaterial({color:'#ff7257'})];
  const motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
  function resize(){const w=input.clientWidth,h=input.clientHeight;if(w<1||h<1)return;aspect=w/h;camera.aspect=aspect;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
  const observer=new ResizeObserver(resize);observer.observe(input);resize();
- function clearChunks(){for(const c of chunks.values()){scene.remove(c.group);c.dispose()}chunks.clear()}
+ function clearChunks(){for(const c of chunks.values()){scene.remove(c.group);c.dispose()}chunks.clear();for(const o of opponentMeshes.values())scene.remove(o.group);opponentMeshes.clear()}
  function reset(){clearChunks();seed=null;first=true;for(const p of particles)fx.remove(p.mesh);particles.length=0}
  function draw(run,mode,time,dt){
   if(disposed)return;
@@ -228,7 +234,7 @@ export function createWorldRenderer(input,{cinematic=()=>true,onFallback}={}){
   for(const [i,c] of chunks){if(i<base-1||i>base+4){scene.remove(c.group);c.dispose();chunks.delete(i);continue}
    c.group.position.z=run.d-i*LENGTH;
    if(c.p){
-    const chosen=i===run.target?run.selection:i===base?run.locks[i]:0;
+    const chosen=c.p.traffic&&i>=base&&i<=base+1?run.selection:i===run.target?run.selection:i===base?run.locks[i]:0;
     for(const s of [-1,1])c.highlights[s].visible=chosen===s;
     if(c.crossingTrain){
      const {position}=crossing(c.p,run.time);c.crossingTrain.position.x=railX(c.p.check,c.p.risk,c.p)+position;
@@ -239,7 +245,20 @@ export function createWorldRenderer(input,{cinematic=()=>true,onFallback}={}){
     if(c.cargo){c.cargo.visible=run.lastPass<i;c.cargo.rotation.y=time*1.5;c.cargo.position.y=1.4+Math.sin(time*3)*.13}
    }
   }
-  function pose(obj,z,shadow){const x=trainX(run,z),angle=Math.atan2(trainX(run,z+.12)-trainX(run,z-.12),.24);obj.position.set(x,.22,run.d-z);obj.rotation.y=-angle;shadow.position.set(x,.08,run.d-z);shadow.rotation.z=angle}
+  const live=new Set();
+  // The same simulation positions drive both rendering and collision.
+  for(let i=Math.max(0,base-1);i<=base+4;i++){
+   const p=section(run.seed,i),t=opponent(run,p);
+   if(!t?.active)continue;
+   live.add(i);
+   if(!opponentMeshes.has(i)){const o=makeOpponent(p);opponentMeshes.set(i,o);scene.add(o.group)}
+   const o=opponentMeshes.get(i);
+   function incomingPose(obj,d){const x=laneAt(run,d,t.side),angle=Math.atan2(laneAt(run,d+.1,t.side)-laneAt(run,d-.1,t.side),.2);obj.position.set(x,.22,run.d-d);obj.rotation.y=Math.PI-angle}
+   incomingPose(o.engine,t.d);
+   o.cars.forEach((car,j)=>incomingPose(car,t.d+(j+1)*3.2));
+  }
+  for(const [id,o] of opponentMeshes)if(!live.has(id)){scene.remove(o.group);opponentMeshes.delete(id)}
+  function pose(obj,z,shadow){const x=trainX(run,z),angle=Math.atan2(trainX(run,z+.12)-trainX(run,z-.12),.24);obj.position.set(x,.22,run.d-z);obj.rotation.y=-angle+(section(run.seed,Math.floor(run.d/LENGTH))?.traffic?(run.lane-run.selection)*.14:0);shadow.position.set(x,.08,run.d-z);shadow.rotation.z=angle}
   pose(train,run.d,shadows[0]);pose(wagon,run.d-3.3,shadows[1]);
   const plan=cameraPlan(run,aspect,cinematic()&&!motionQuery.matches),alpha=first?1:1-Math.exp(-Math.max(0,dt)*5);
   camPos.set(plan.x,plan.y,plan.z);camera.position.lerp(camPos,alpha);
