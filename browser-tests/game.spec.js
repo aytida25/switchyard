@@ -64,3 +64,36 @@ test('title screen controls and small-screen layout',async({page})=>{
   const rect=await button.boundingBox();expect(rect.y).toBeGreaterThanOrEqual(0);expect(rect.y+rect.height).toBeLessThanOrEqual(390);
  }
 });
+
+// This checks actual WebAudio signal output rather than only the mute labels.
+test('music and rail audio are audible, independently muteable and remembered',async({page})=>{
+ await page.addInitScript(()=>{
+  const original=HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext=function(type,...args){if(type.startsWith('webgl'))return null;return original.call(this,type,...args)};
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  const create=Audio.prototype.createDynamicsCompressor;
+  Audio.prototype.createDynamicsCompressor=function(){
+   const node=create.call(this),analyser=this.createAnalyser();analyser.fftSize=1024;node.connect(analyser);
+   window.__audioProbe={context:this,analyser};return node;
+  };
+ });
+ await page.goto('/');
+ await page.getByRole('button',{name:'Play',exact:true}).click();
+ await page.keyboard.press('ArrowRight');
+ const peak=()=>page.evaluate(()=>{
+  const probe=window.__audioProbe;if(!probe||probe.context.state!=='running')return 0;
+  const samples=new Float32Array(probe.analyser.fftSize);probe.analyser.getFloatTimeDomainData(samples);
+  return Math.max(...samples.map(Math.abs));
+ });
+ await expect.poll(peak,{timeout:5000}).toBeGreaterThan(.004);
+ await page.getByRole('button',{name:'Mute sound'}).click();
+ await expect(page.getByRole('button',{name:'Enable sound'})).toBeVisible();
+ await expect.poll(peak,{timeout:5000}).toBeGreaterThan(.002);
+ await page.getByRole('button',{name:'Mute music'}).click();
+ await expect.poll(peak,{timeout:5000}).toBeLessThan(.001);
+ await page.getByRole('button',{name:'Enable sound'}).click();
+ await expect.poll(peak,{timeout:5000}).toBeGreaterThan(.002);
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Enable music'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Mute sound'})).toBeVisible();
+});

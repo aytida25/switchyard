@@ -13,5 +13,5 @@ export function useSwitchyard(){
   return ()=>{instance.dispose();controller.current=null};
  },[]);
  function toggleCamera(){const modes=['dynamic','cinematic','steady'],next=modes[(modes.indexOf(cameraRef.current)+1)%modes.length];cameraRef.current=next;setCinematic(next);try{localStorage.setItem('switchyard-rail-camera',next)}catch{}}
- return {canvasRef,state,cinematic,rendererMode,toggleCamera,start:()=>controller.current?.start(),menu:()=>controller.current?.menu(),switchTrack:()=>controller.current?.action(),pause:()=>controller.current?.pause(),toggleSound:()=>controller.current?.toggleSound()};
+ return {canvasRef,state,cinematic,rendererMode,toggleCamera,start:()=>controller.current?.start(),menu:()=>controller.current?.menu(),switchTrack:()=>controller.current?.action(),pause:()=>controller.current?.pause(),toggleSound:()=>controller.current?.toggleSound(),toggleMusic:()=>controller.current?.toggleMusic()};
 }

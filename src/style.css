@@ -92,3 +92,11 @@ h1,h2,p{margin:0}h1{font-weight:1000;font-size:clamp(43px,9vw,65px);line-height:
 @media(orientation:landscape) and (max-height:500px){
  .start-screen{padding:12px 4vw}.menu-panel{width:min(315px,46vw);gap:6px}.menu-panel h1{font-size:clamp(36px,8vh,48px)}.menu-heading{margin:0}.menu-mark{width:26px;height:26px}.menu-mark svg{width:19px;height:19px}.menu-game-kind{font-size:9px}.menu-tagline{font-size:12px}.menu-record{margin:3px 0;padding:4px 8px}.menu-record strong{font-size:20px}.menu-record span{font-size:8px}.menu-play{min-height:40px;padding:7px 12px;font-size:17px}.menu-help-button,.menu-back{min-height:32px;padding:6px 10px;font-size:12px}.menu-settings{margin-top:1px;gap:4px}.menu-settings button{min-height:32px;padding:5px 6px;font-size:10px}.menu-help{gap:5px}.menu-help h2{font-size:17px}.menu-help p,.menu-rules{font-size:11px}.menu-rules{gap:4px}
 }
+
+/* Separate sound effects and music control, including compact portrait HUD. */
+#sound,#music{display:grid;place-items:center}
+#sound[aria-pressed="false"],#music[aria-pressed="false"]{color:#9eaaa1}
+.music-button{font-size:22px}
+.menu-settings{gap:6px}
+.menu-settings button{padding:8px;min-width:0;gap:4px}
+@media(max-width:390px){.tools{gap:4px}.icon-button{width:32px;height:34px}.menu-settings button{font-size:10px;padding:7px 6px}.menu-settings{gap:5px}}

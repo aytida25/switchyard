@@ -1,19 +1,19 @@
 import React from 'react';
 import {useSwitchyard} from './useSwitchyard.js';
 function RailMark(){return <svg viewBox="0 0 28 28" width="25" height="25" aria-hidden="true"><path d="M14 24V12Q14 8 6 4M14 12Q14 8 22 4" fill="none" stroke="currentColor" strokeWidth="3.8" strokeLinecap="round"/><circle cx="14" cy="17" r="2.5" fill="#f4c965"/></svg>}
-function Hud({state,pause,toggleSound,toggleCamera,cinematic,rendererMode}){
+function Hud({state,pause,toggleSound,toggleMusic,toggleCamera,cinematic,rendererMode}){
  const active=state.mode==='running';
  return <>
   <div className="hud">
    <div className="wordmark"><div className="railmark"><RailMark/></div><span>SWITCH<span className="mark-accent">YARD</span></span></div>
    <div className="stats"><div className="stat"><span>SCORE</span><strong>{state.score}</strong></div><div className="stat best"><span>BEST</span><strong>{state.best}</strong></div></div>
-   <div className="tools">{rendererMode==='3D'&&<button className="icon-button camera-button" aria-label={'Camera: '+cinematic+'. Change camera mode'} title={'Camera: '+cinematic+' (tap to change)'} onClick={toggleCamera} aria-pressed={cinematic!=='steady'}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><small>{cinematic==='dynamic'?'DYN':cinematic==='cinematic'?'CINE':'FIX'}</small></button>}<button className="icon-button" id="sound" aria-label={state.sound?'Mute sound':'Enable sound'} title={state.sound?'Mute sound':'Enable sound'} onClick={toggleSound}>{state.sound?'♪':'×'}</button><button className="icon-button" id="pause" aria-label={state.mode==='paused'?'Resume game':'Pause game'} title="Pause or resume" disabled={!active&&state.mode!=='paused'} onClick={pause}>{state.mode==='paused'?'▶':'Ⅱ'}</button></div>
+   <div className="tools">{rendererMode==='3D'&&<button className="icon-button camera-button" aria-label={'Camera: '+cinematic+'. Change camera mode'} title={'Camera: '+cinematic+' (tap to change)'} onClick={toggleCamera} aria-pressed={cinematic!=='steady'}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><small>{cinematic==='dynamic'?'DYN':cinematic==='cinematic'?'CINE':'FIX'}</small></button>}<button className="icon-button" id="sound" aria-label={state.sound?'Mute sound':'Enable sound'} title={state.sound?'Mute train effects':'Enable train effects'} aria-pressed={state.sound} onClick={toggleSound}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/>{state.sound?<><path d="M16 8q4 4 0 8"/><path d="M19 5q7 7 0 14"/></>:<path d="m16 9 5 6m0-6-5 6"/>}</svg></button><button className="icon-button music-button" id="music" aria-label={state.music?'Mute music':'Enable music'} title={state.music?'Mute background music':'Enable background music'} aria-pressed={state.music} onClick={toggleMusic}>{state.music?'♪':'♪̸'}</button><button className="icon-button" id="pause" aria-label={state.mode==='paused'?'Resume game':'Pause game'} title="Pause or resume" disabled={!active&&state.mode!=='paused'} onClick={pause}>{state.mode==='paused'?'▶':'Ⅱ'}</button></div>
   </div>
   <div id="pace" className="pace" title="Progress to next whole speed multiplier"><strong className="stage-name">{state.stage} · {state.stageName.toUpperCase()}</strong><span className="pace-sep"/><span>PACE</span><div id="paceTrack"><i id="paceFill" style={{width:state.progress+'%'}}/></div><b id="paceValue">{state.pace}</b></div>
   {active&&<div className="next-signal" data-kind={state.kind}><span className="signal-dot"/><span>NEXT SWITCH</span><strong>{state.nextSide}</strong></div>}
  </>;
 }
-function StartMenu({onPlay,rendererMode,cinematic,toggleCamera,state,toggleSound}){
+function StartMenu({onPlay,rendererMode,cinematic,toggleCamera,state,toggleSound,toggleMusic}){
  const [help,setHelp]=React.useState(false);
  return <section className="start-screen" aria-label="Start game">
   <div className="menu-vignette" aria-hidden="true"/>
@@ -34,7 +34,8 @@ function StartMenu({onPlay,rendererMode,cinematic,toggleCamera,state,toggleSound
      <button className="menu-play" onClick={onPlay}><span>Play</span><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></button>
      <button className="menu-help-button" onClick={()=>setHelp(true)}>How to play <span aria-hidden="true">↗</span></button>
      <div className="menu-settings">
-      <button onClick={toggleSound} aria-label={state.sound?'Mute sound':'Enable sound'}><span aria-hidden="true">♪</span> Sound <b>{state.sound?'On':'Off'}</b></button>
+      <button onClick={toggleSound} aria-label={state.sound?'Mute sound':'Enable sound'}>FX <b>{state.sound?'On':'Off'}</b></button>
+      <button onClick={toggleMusic} aria-label={state.music?'Mute music':'Enable music'}>Music <b>{state.music?'On':'Off'}</b></button>
       {rendererMode==='3D'&&<button onClick={toggleCamera} aria-label={'Camera: '+cinematic+'. Change camera mode'}>Camera <b>{cinematic}</b></button>}
      </div>
     </>}
@@ -51,11 +52,11 @@ function GameOver({state,start,menu}){return <section className="overlay" aria-l
  </div></section>}
 function SwitchControl({onSwitch}){return <div className="control"><button className="switch-button" onPointerDown={e=>{e.preventDefault();onSwitch()}} onClick={e=>{if(e.detail===0)onSwitch()}}><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><path d="M18 30V14Q18 9 6 5M18 14Q18 9 30 5" stroke="currentColor" fill="none" strokeWidth="4.5" strokeLinecap="round"/><circle cx="18" cy="21" r="3" fill="currentColor"/></svg><span>SWITCH TRACK<small>Tap anywhere or press Space</small></span></button></div>}
 export default function App(){
- const {canvasRef,state,start,menu,switchTrack,pause,toggleSound,cinematic,rendererMode,toggleCamera}=useSwitchyard();
+ const {canvasRef,state,start,menu,switchTrack,pause,toggleSound,toggleMusic,cinematic,rendererMode,toggleCamera}=useSwitchyard();
  return <main id="game" className={state.mode} data-renderer={rendererMode} aria-label="Switchyard endless railway arcade game">
   <canvas ref={canvasRef} id="track" aria-label="Railway gameplay surface. Tap or press Space to switch the upcoming junction." onPointerDown={e=>{e.preventDefault();switchTrack()}}/>
-  {state.mode!=='ready'&&<Hud state={state} pause={pause} toggleSound={toggleSound} cinematic={cinematic} toggleCamera={toggleCamera} rendererMode={rendererMode}/>}
-  {state.mode==='ready'&&<StartMenu onPlay={start} rendererMode={rendererMode} cinematic={cinematic} toggleCamera={toggleCamera} state={state} toggleSound={toggleSound}/>}
+  {state.mode!=='ready'&&<Hud state={state} pause={pause} toggleSound={toggleSound} toggleMusic={toggleMusic} cinematic={cinematic} toggleCamera={toggleCamera} rendererMode={rendererMode}/>}
+  {state.mode==='ready'&&<StartMenu onPlay={start} rendererMode={rendererMode} cinematic={cinematic} toggleCamera={toggleCamera} state={state} toggleSound={toggleSound} toggleMusic={toggleMusic}/>}
   {state.tutorial&&<div className="tutorial"><span>TAP TO SWITCH</span><small>Choose before the fork; then the route is locked.</small></div>}
   {state.riskHint&&<div className="risk-hint">AMBER CROSSING · +4 POINTS<br/><small>White needle = arrival; green arc = clear.</small></div>}
   <div className={'moment'+(state.feedback?' show':'')} aria-live="polite">{state.feedback}</div>
