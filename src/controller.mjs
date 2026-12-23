@@ -1,6 +1,7 @@
 import { LENGTH,STAGES,pace,section,createRun,choose,trainX,step,opponent } from './simulation.mjs';
 import {createCanvasRenderer} from './renderer.mjs';
 import {createSound} from './sound.mjs';
+import {CRASH_DURATION} from './crash.mjs';
 const read=(key,fallback)=>{try{return localStorage.getItem(key)??fallback}catch{return fallback}};
 const write=(key,value)=>{try{localStorage.setItem(key,String(value))}catch{}};
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
@@ -9,7 +10,7 @@ export const initialSnapshot={mode:'ready',score:0,best:0,stage:1,stageName:'For
 /** One imperative, frame-rate-independent controller. React receives only UI snapshots. */
 export function createGameController(canvas,onChange,{rendererFactory=createCanvasRenderer}={}){
  let best=Math.max(0,Number(read('switchyard-rail-best',0))||0),sound=read('switchyard-sound','on')!=='off',music=read('switchyard-music','on')!=='off',learned=read('switchyard-learned','no')==='yes',riskLearned=read('switchyard-timing-learned','no')==='yes';
- let run=createRun(1),mode='ready',last=0,now=0,record=false,toastUntil=0,overAt=0,nextSeed=1,feedback='',nextUpdate=0,raf=0,disposed=false,slowUntil=0,warned=-1;
+ let run=createRun(1),mode='ready',last=0,now=0,record=false,toastUntil=0,overAt=0,crashStarted=0,nextSeed=1,feedback='',nextUpdate=0,raf=0,disposed=false,slowUntil=0,warned=-1;
  const renderer=rendererFactory(canvas),audio=createSound(sound,music);
  const cue=(k,detail)=>audio.play(k,detail);
  function publish(){
@@ -22,8 +23,8 @@ export function createGameController(canvas,onChange,{rendererFactory=createCanv
  }
  function show(next){mode=next;audio.setMode(mode,document.hidden);publish()}
  function toast(text){feedback=text;toastUntil=now+1.35}
- function start(){audio.unlock();run=createRun(nextSeed++);renderer.reset();record=false;slowUntil=0;warned=-1;toastUntil=0;feedback='';last=performance.now();show('running');cue('switch')}
- function menu(){run=createRun(nextSeed);renderer.reset();feedback='';toastUntil=0;show('ready')}
+ function start(){audio.unlock();run=createRun(nextSeed++);renderer.reset();crashStarted=0;record=false;slowUntil=0;warned=-1;toastUntil=0;feedback='';last=performance.now();show('running');cue('switch')}
+ function menu(){run=createRun(nextSeed);renderer.reset();crashStarted=0;feedback='';toastUntil=0;show('ready')}
  function action(){
   audio.unlock();if(mode==='ready')start();
   else if(mode==='running'){choose(run);if(!learned){learned=true;write('switchyard-learned','yes')}publish()}
@@ -48,7 +49,10 @@ export function createGameController(canvas,onChange,{rendererFactory=createCanv
     if(newRecord)record=true;
    }
    if(e.type==='stage'){toast('STAGE '+(e.level+1)+' · '+e.name.toUpperCase());burst(22,'cargo');cue('stage')}
-   if(e.type==='crash'){cue('crash');burst(26,'crash');mode='crashing';audio.setMode(mode,document.hidden);overAt=now+.48}
+   if(e.type==='crash'){
+    crashStarted=now;overAt=now+CRASH_DURATION;feedback='';toastUntil=0;
+    cue('crash',{speed:run.speed,reason:e.reason});mode='crashing';audio.setMode(mode,document.hidden);
+   }
   }
   run.events.length=0;publish();
  }
@@ -69,7 +73,7 @@ export function createGameController(canvas,onChange,{rendererFactory=createCanv
    }
   }
   audio.update(run.speed*(now<slowUntil?.65:1),nearest,pan);
-  renderer.draw(run,mode,now,mode==='paused'?0:dt);
+  renderer.draw(run,mode,now,mode==='paused'?0:dt,mode==='crashing'?Math.max(0,now-crashStarted):mode==='over'?CRASH_DURATION:0);
   raf=requestAnimationFrame(frame);
  }
  function keydown(e){

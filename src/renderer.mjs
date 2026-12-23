@@ -1,10 +1,12 @@
 import { LENGTH,stageAt,railX,section,crossing,trainX,createRun,opponent,incomingPose } from './simulation.mjs';
+import {crashPose,crashParticles,particlePose} from './crash.mjs';
 
 /** 2D renderer. A future Three.js renderer can implement this same interface. */
 export function createCanvasRenderer(canvas) {
 const ctx=canvas.getContext('2d');
 let run=createRun(1),mode='ready',W=1,H=1,sx=1,sy=1,cy=1,dpr=1,now=0,particles=[];
-let partCache=new Map();
+let partCache=new Map(),wreckAge=0,crashSpecs=null;
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 const partAt=i=>{if(!partCache.has(i))partCache.set(i,section(run.seed,i));return partCache.get(i)};
 const wind=(a,b,c=0)=>{let n=Math.sin(a*127.13+b*311.77+c*74.21)*43758.5453;return n-Math.floor(n)};
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
@@ -189,22 +191,38 @@ function effects(dt){for(const p of particles){p.age+=dt;p.dx+=p.vx*dt;p.dy+=p.v
 function train(){
  function angle(z){return Math.atan2((trainX(run,z+.1)-trainX(run,z-.1))*sx,.2*sy)}
  const w=Math.max(12,sx*1.5),h=Math.max(20,sy*3.30);
- const [wx,wy]=pt(trainX(run,run.d-3.65),run.d-3.65),[x,y]=pt(trainX(run),run.d);
- line(x,y,wx,wy,'#283d2c',Math.max(2,sx*.15));engine(wx,wy,w*.92,h*.79,angle(run.d-3.65),false,true);
+ let [wx,wy]=pt(trainX(run,run.d-3.65),run.d-3.65),[x,y]=pt(trainX(run),run.d);
+ const wPose=run.crash&&run.dead?crashPose(wreckAge,run.speed,run.crash.hitWagon,run.crash.direction,reduced.matches):null;
+ if(wPose){wx+=wPose.wagon.x*sx;wy+=wPose.wagon.z*sy;x+=wPose.engine.x*sx;y+=wPose.engine.z*sy}
+ line(x,y,wx,wy,'#283d2c',Math.max(2,sx*.15));engine(wx,wy,w*.92,h*.79,angle(run.d-3.65)+(wPose?.wagon.yaw??0),false,true);
  if(!run.dead&&mode!=='paused'){const t=now*2.3%1;circle(x+Math.sin(now*3)*2,y+h*.27+t*14,w*.12*(1+t),'rgba(225,232,194,'+((1-t)*.28)+')')}
- engine(x,y,w,h,angle(run.d),false);
+ engine(x,y,w,h,angle(run.d)+(wPose?.engine.yaw??0),false);
 }
-function drawFrame(dt){if(W<2||H<2)return;if(partCache.size>32){const current=Math.floor(run.d/LENGTH);for(const i of partCache.keys())if(i<current-4)partCache.delete(i)}ctx.setTransform(dpr,0,0,dpr,0,0);ground();track();train();effects(dt);
+function crashEffects(){
+ if(!run.dead||!run.crash)return;
+ crashSpecs??=crashParticles(run.seed+run.crash.index*71,reduced.matches);
+ const c=run.crash,[x,y]=pt(c.impactX,c.impactZ);
+ for(const p of crashSpecs){
+  const q=particlePose(p,wreckAge);if(!q)continue;
+  ctx.globalAlpha=q.alpha;
+  const px=x+q.x*sx,py=y+q.z*sy-q.y*sy*.45;
+  if(p.kind===0)line(px,py,px+Math.cos(q.angle)*q.size*sx*q.stretch,py+Math.sin(q.angle)*q.size*sx*q.stretch,'#ffe3a0',Math.max(1.3,q.size*sx));
+  else if(p.kind===1)round(px,py,q.size*sx,q.size*sx,1,'#786b5d');
+  else circle(px,py,q.size*sx,'#a2aba0');
+ }
+ ctx.globalAlpha=1;
+}
+function drawFrame(dt){if(W<2||H<2)return;if(partCache.size>32){const current=Math.floor(run.d/LENGTH);for(const i of partCache.keys())if(i<current-4)partCache.delete(i)}ctx.setTransform(dpr,0,0,dpr,0,0);ground();track();train();effects(dt);crashEffects();
  const vignette=ctx.createRadialGradient(W/2,H*.50,H*.12,W/2,H*.5,Math.max(W,H)*.69);vignette.addColorStop(.30,'#0c261d00');vignette.addColorStop(1,'#0b241e63');ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H)}
 
-function renderState(nextRun,nextMode,time,dt){
- if(run.seed!==nextRun.seed){partCache.clear();particles=[]}
- run=nextRun;mode=nextMode;now=time;drawFrame(dt);
+function renderState(nextRun,nextMode,time,dt,crashAge=0){
+ if(run.seed!==nextRun.seed){partCache.clear();particles=[];crashSpecs=null}
+ run=nextRun;mode=nextMode;now=time;wreckAge=crashAge;drawFrame(dt);
 }
 return {
  draw:renderState,
  burst(x,z,count,type,time){now=time;addParticles(x,z,count,type)},
- reset(){partCache.clear();particles=[]},
+ reset(){partCache.clear();particles=[];crashSpecs=null},
  dispose(){observer.disconnect();window.removeEventListener('resize',resize)}
 };
 }

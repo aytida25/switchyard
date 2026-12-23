@@ -1,4 +1,5 @@
 import {musicEvents,midiToHz,LOOP_TICKS,TICK_SECONDS} from './music.mjs';
+import {crashSoundPlan} from './crash.mjs';
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const cueNotes={
  switch:[[410,0,.06],[575,.04,.06]],clear:[[630,0,.10],[820,.075,.13]],
@@ -49,12 +50,12 @@ export function createSound(initial=true,initialMusic=true){
   delay.delayTime.value=.225;delay.connect(low);low.connect(feedback);feedback.connect(delay);low.connect(wet);wet.connect(bgm);echo=delay;
   applyMix();
  }
- function musicActive(){return musicEnabled&&!hidden&&mode!=='paused'&&mode!=='crashing'}
+ function musicActive(){return musicEnabled&&!hidden&&mode!=='paused'&&mode!=='crashing'&&mode!=='over'}
  function fxActive(){return enabled&&!hidden}
  function applyMix(){
   if(!audio||!sfx||!bgm)return;
   param(sfx.gain,fxActive()?1:0);
-  param(bgm.gain,musicActive()?mode==='running'?.48:.37:0,audio.currentTime,.10);
+  param(bgm.gain,musicActive()?mode==='running'?.48:.37:0,audio.currentTime,mode==='crashing'?.045:.10);
   if(mode!=='running'||hidden||!enabled){
    for(const part of [rolling,hiss,motor,pass])if(part)param(part.gain.gain,0);
    nextClack=0;
@@ -65,19 +66,21 @@ export function createSound(initial=true,initialMusic=true){
   if(disposed||(!enabled&&!musicEnabled))return;
   try{if(!audio)init();if(audio?.state==='suspended'||audio?.state==='interrupted')audio.resume().catch(()=>{});applyMix()}catch{/* silent fallback on browsers without audio */}
  }
- function tone(note,time,duration,volume,type='sine',destination=sfx,{attack=.012,cutoff=0,send=false}={}){
+ function tone(note,time,duration,volume,type='sine',destination=sfx,{attack=.012,cutoff=0,send=false,endFreq=0}={}){
   if(!audio||!destination||volume<=0)return;
   const osc=audio.createOscillator(),g=gain();osc.type=type;osc.frequency.setValueAtTime(note,time);
   const end=time+Math.max(duration,attack+.025);
+  if(endFreq>0)osc.frequency.exponentialRampToValueAtTime(endFreq,end);
   g.gain.setValueAtTime(.0001,time);g.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),time+attack);g.gain.exponentialRampToValueAtTime(.0001,end);
   if(cutoff){const f=filter('lowpass',cutoff,.6);osc.connect(f);f.connect(g)}else osc.connect(g);
   g.connect(destination);if(send&&echo)g.connect(echo);
   osc.start(time);osc.stop(end+.02);
  }
- function noiseHit(t,length,volume,freq,type='bandpass',destination=sfx){
+ function noiseHit(t,length,volume,freq,type='bandpass',destination=sfx,endFreq=0){
   if(!audio||!noise||!destination)return;
   const src=audio.createBufferSource(),f=filter(type,freq,.85),g=gain();
   src.buffer=noise;src.connect(f);f.connect(g);g.connect(destination);
+  if(endFreq>0){f.frequency.setValueAtTime(freq,t);f.frequency.exponentialRampToValueAtTime(endFreq,t+length)}
   const attack=Math.min(.012,length*.22);
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),t+attack);g.gain.exponentialRampToValueAtTime(.0001,t+length);
   src.start(t,.17,length+.025);src.stop(t+length+.03);
@@ -122,7 +125,11 @@ export function createSound(initial=true,initialMusic=true){
   const t=audio.currentTime;
   if(k==='horn'){horn(detail.pan??0);return}
   if(k==='crash'){
-   noiseHit(t,.42,.24,320,'lowpass');tone(87,t,.28,.11,'triangle');tone(58,t+.055,.32,.09,'sine');return;
+   for(const e of crashSoundPlan(detail.speed,detail.reason)){
+    if(e.kind==='noise')noiseHit(t+e.at,e.duration,e.volume,e.freq,e.type,sfx,e.endFreq);
+    else tone(e.freq,t+e.at,e.duration,e.volume,e.type,sfx,{attack:e.attack,cutoff:e.cutoff,endFreq:e.endFreq});
+   }
+   return;
   }
   if(k==='switch')noiseHit(t,.085,.06,950,'bandpass');
   for(const [freq,delay,duration] of cueNotes[k]??[])tone(freq,t+delay,duration,k==='switch'?.04:.047,k==='clear'?'sine':'triangle');

@@ -1,8 +1,9 @@
-# Switchyard — Railway Junctions v0.10
+# Switchyard — Railway Junctions v0.11
 
 A new prototype based on the original Switchyard 3D, with realistic rail-following oncoming train encounters. No sideways movement: the switch controls the upcoming fork, then the locomotive and its wagon follow the locked route.
 
 ## Features
+- A 1.3-second cinematic crash sequence: layered synthesized metal impact, falling rail squeal, debris clinks, music fade, visual-only derailment, smoke and sparks. Reduced-motion mode suppresses crash camera movement.
 - Original 16-bar instrumental loop "Window Seat", synthesized in Web Audio (no downloaded music or samples); independent music/FX toggles; speed-dependent rail clatter, engine rumble, directional warning horns and approaching-train sound. Audio begins after a user gesture and is attenuated on pause or hidden tabs.
 - Four richly detailed procedural districts (forest, freight yard, snow pass, neon city), distinct lighting, terrain details, train shadows and animated camera showcase on the responsive title screen.
 - Original low-poly fleet: Golden Switcher with timber cargo, Ironhaul with coal wagons, Silverline passenger/express, and Ember Steamer for maintenance and timed crossings. Shared geometry, spinning axles, bright headlights and subtle animated exhaust.

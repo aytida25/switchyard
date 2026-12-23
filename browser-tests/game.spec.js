@@ -97,3 +97,33 @@ test('music and rail audio are audible, independently muteable and remembered',a
  await expect(page.getByRole('button',{name:'Enable music'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Mute sound'})).toBeVisible();
 });
+
+test('collision plays a cinematic crash before game over and restarts cleanly',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(()=>{
+  localStorage.setItem('switchyard-music','off');
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  const create=Audio.prototype.createOscillator;
+  window.__crashSweeps=0;window.__crashTimes={};
+  Audio.prototype.createOscillator=function(){const osc=create.call(this);const ramp=osc.frequency.exponentialRampToValueAtTime.bind(osc.frequency);osc.frequency.exponentialRampToValueAtTime=(...args)=>{window.__crashSweeps++;return ramp(...args)};return osc};
+  document.addEventListener('DOMContentLoaded',()=>{
+   const mark=()=>{const game=document.querySelector('#game');for(const state of ['crashing','over'])if(game?.classList.contains(state)&&!window.__crashTimes[state])window.__crashTimes[state]=performance.now()};
+   new MutationObserver(mark).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+  });
+ });
+ await page.goto('/');
+ const game=page.locator('#game');
+ await expect(game).toHaveAttribute('data-renderer','3D');
+ await page.getByRole('button',{name:'Play',exact:true}).click();
+ // Leave the first junction on its unsafe branch.
+ await expect(game).toHaveClass('crashing',{timeout:20000});
+ await page.screenshot({path:'test-results/crash-sequence.png'});
+ await expect(game).toHaveClass('over',{timeout:5000});
+ const result=await page.evaluate(()=>({elapsed:window.__crashTimes.over-window.__crashTimes.crashing,sweeps:window.__crashSweeps}));
+ expect(result.elapsed).toBeGreaterThanOrEqual(1050);
+ expect(result.sweeps).toBeGreaterThanOrEqual(5);
+ await expect(page.locator('.stat').first().locator('strong')).toHaveText('0');
+ await page.getByRole('button',{name:'Play again',exact:true}).click();
+ await expect(game).toHaveClass('running');
+ expect(errors).toEqual([]);
+});

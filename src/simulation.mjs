@@ -59,7 +59,7 @@ export function crossing(part,time){
  const position=3.75*Math.cos(phase*Math.PI*2);
  return {phase,position,blocked:Math.abs(position)<=1.9};
 }
-export function createRun(seed=1){return {seed:seed>>>0,d:START,time:0,speed:START_SPEED,score:0,cleared:0,risky:0,cargo:0,stage:0,dead:false,reason:'',switches:0,lastSwitchD:-1e9,lateLocks:{},nearMisses:0,selection:-1,target:0,locks:{},lastPass:-1,lastLock:-1,events:[]}}
+export function createRun(seed=1){return {seed:seed>>>0,d:START,time:0,speed:START_SPEED,score:0,cleared:0,risky:0,cargo:0,stage:0,dead:false,reason:'',crash:null,switches:0,lastSwitchD:-1e9,lateLocks:{},nearMisses:0,selection:-1,target:0,locks:{},lastPass:-1,lastLock:-1,events:[]}}
 export function choose(s){if(s.dead)return false;s.selection*=-1;s.switches++;s.lastSwitchD=s.d;s.events.push({type:'switch',index:s.target,side:s.selection});return true}
 export function trainX(s,z=s.d){const i=Math.floor(z/LENGTH);if(i<0)return 0;return railX(z-i*LENGTH,s.locks[i]??s.selection,section(s.seed,i))}
 export function trainY(s,z=s.d){const i=Math.floor(z/LENGTH);return i<0?0:railY(z-i*LENGTH,s.locks[i]??s.selection,section(s.seed,i))}
@@ -78,7 +78,14 @@ export function incomingPose(s,origin,z){
  return {x:railX(z-i*LENGTH,side,p),y:railY(z-i*LENGTH,side,p)};
 }
 export function trainAngle(s){return Math.atan2(trainX(s,s.d+.14)-trainX(s,s.d-.14),.28)}
-function crash(s,reason,i){s.dead=true;s.reason=reason;s.events.push({type:'crash',reason,index:i})}
+function crash(s,reason,i,contact={}){
+ s.dead=true;s.reason=reason;
+ const playerZ=contact.playerZ??s.d;
+ s.crash={index:i,reason,playerZ,hitWagon:playerZ<s.d-1,impactZ:contact.impactZ??playerZ+.7,
+  impactX:contact.impactX??trainX(s,playerZ),impactY:contact.impactY??trainY(s,playerZ),
+  car:contact.car??0,direction:contact.direction??((s.locks[i]??s.selection)<0?-1:1)};
+ s.events.push({type:'crash',reason,index:i,contact:s.crash});
+}
 function advance(s,delta){
  const prior=s.d,oldTime=s.time,next=prior+s.speed*delta;
  for(let i=Math.max(0,Math.floor(prior/LENGTH));i<=Math.floor(next/LENGTH);i++){
@@ -101,7 +108,7 @@ function advance(s,delta){
    for(let j=0;j<=t.cars;j++){
     const z=t.d+j*3.2;if(Math.abs(z-playerZ)>2.55)continue;
     const pos=incomingPose(s,p,z);
-    if(Math.abs(px-pos.x)<1.5&&Math.abs(py-pos.y)<1.45){crash(s,'Oncoming train',i);return}
+    if(Math.abs(px-pos.x)<1.5&&Math.abs(py-pos.y)<1.45){crash(s,'Oncoming train',i,{playerZ,impactZ:(z+playerZ)/2,impactX:(px+pos.x)/2,impactY:(py+pos.y)/2,car:j,direction:px===pos.x?(p.hazard||1):Math.sign(px-pos.x)});return}
    }
   }
  }
