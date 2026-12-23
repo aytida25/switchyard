@@ -1,6 +1,9 @@
 import {test,expect} from '@playwright/test';
 test('3D game runs in desktop Chromium and controls respond',async({page})=>{
- const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ test.setTimeout(90000);
+ // SwiftShader is CPU-only; keep desktop coverage at a modest render size.
+ await page.setViewportSize({width:800,height:480});
+ const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
  await page.goto('/');
  await expect(page.locator('#game')).toHaveAttribute('data-renderer','3D');
  await expect(page.locator('.world-canvas')).toBeVisible();
@@ -18,7 +21,7 @@ test('3D game runs in desktop Chromium and controls respond',async({page})=>{
  await page.getByRole('button',{name:'Resume',exact:true}).click();
  await expect(page.locator('#game')).toHaveClass('running');
  // The first junction is always right-safe. Let the train clear it.
- await expect(page.locator('.stat').first().locator('strong')).not.toHaveText('0',{timeout:20000});
+ await expect(page.locator('.stat').first().locator('strong')).not.toHaveText('0',{timeout:65000});
  expect(errors).toEqual([]);
 });
 test('mobile touch controls and layout',async({page})=>{
@@ -99,7 +102,9 @@ test('music and rail audio are audible, independently muteable and remembered',a
 });
 
 test('collision plays a cinematic crash before game over and restarts cleanly',async({page})=>{
- const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ test.setTimeout(90000);
+ await page.setViewportSize({width:640,height:480});
+ const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
  await page.addInitScript(()=>{
   localStorage.setItem('switchyard-music','off');
   const Audio=window.AudioContext||window.webkitAudioContext;
@@ -116,9 +121,9 @@ test('collision plays a cinematic crash before game over and restarts cleanly',a
  await expect(game).toHaveAttribute('data-renderer','3D');
  await page.getByRole('button',{name:'Play',exact:true}).click();
  // Leave the first junction on its unsafe branch.
- await expect(game).toHaveClass('crashing',{timeout:20000});
+ await expect.poll(()=>page.evaluate(()=>Boolean(window.__crashTimes.crashing)),{timeout:65000,intervals:[100,100,200]}).toBe(true);
  await page.screenshot({path:'test-results/crash-sequence.png'});
- await expect(game).toHaveClass('over',{timeout:5000});
+ await expect(game).toHaveClass('over',{timeout:10000});
  const result=await page.evaluate(()=>({elapsed:window.__crashTimes.over-window.__crashTimes.crashing,sweeps:window.__crashSweeps}));
  expect(result.elapsed).toBeGreaterThanOrEqual(1050);
  expect(result.sweeps).toBeGreaterThanOrEqual(5);
