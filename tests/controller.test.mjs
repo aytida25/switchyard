@@ -1,0 +1,196 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createGameController } from '../src/controller.mjs';
+
+function setup(t, { savedBest = '0', hidden = false } = {}) {
+  const originals = new Map();
+  const replaceGlobal = (name, value) => {
+    originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, {
+      configurable: true,
+      writable: true,
+      value,
+    });
+  };
+
+  const listeners = new Map();
+  const frames = new Map();
+  const storage = new Map([['switchyard-rail-best', savedBest]]);
+  const snapshots = [];
+  const audioModes = [];
+  let clock = 1000;
+  let nextFrame = 0;
+  let rendererDisposed = 0;
+  let audioDisposed = 0;
+
+  const document = {
+    hidden,
+    addEventListener(type, listener) {
+      listeners.set(type, listener);
+    },
+    removeEventListener(type, listener) {
+      if (listeners.get(type) === listener) listeners.delete(type);
+    },
+  };
+
+  replaceGlobal('document', document);
+  replaceGlobal('localStorage', {
+    getItem: (key) => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+  });
+  replaceGlobal('performance', { now: () => clock });
+  replaceGlobal('requestAnimationFrame', (callback) => {
+    frames.set(++nextFrame, callback);
+    return nextFrame;
+  });
+  replaceGlobal('cancelAnimationFrame', (id) => frames.delete(id));
+
+  const controller = createGameController({}, (state) => snapshots.push(state), {
+    rendererFactory: () => ({
+      reset() {},
+      burst() {},
+      draw() {},
+      dispose() {
+        rendererDisposed++;
+      },
+    }),
+    soundFactory: () => ({
+      unlock() {},
+      play() {},
+      update() {},
+      setEnabled() {},
+      setMusicEnabled() {},
+      setMode(mode, isHidden) {
+        audioModes.push({ mode, hidden: isHidden });
+      },
+      dispose() {
+        audioDisposed++;
+      },
+    }),
+  });
+
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    controller.dispose();
+    disposed = true;
+  };
+
+  t.after(() => {
+    dispose();
+    for (const [name, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  });
+
+  return {
+    controller,
+    document,
+    audioModes,
+    snapshots,
+    listeners,
+    frames,
+    dispose,
+    get state() {
+      return snapshots.at(-1);
+    },
+    get disposalCounts() {
+      return { renderer: rendererDisposed, audio: audioDisposed };
+    },
+    key(code, { button = null, repeat = false } = {}) {
+      let prevented = false;
+      listeners.get('keydown')({
+        code,
+        repeat,
+        target: { closest: (selector) => (selector === 'button' ? button : null) },
+        preventDefault() {
+          prevented = true;
+        },
+      });
+      return prevented;
+    },
+    tick(milliseconds = 16) {
+      clock += milliseconds;
+      const [id, callback] = frames.entries().next().value;
+      frames.delete(id);
+      callback(clock);
+    },
+    changeVisibility(isHidden) {
+      document.hidden = isHidden;
+      listeners.get('visibilitychange')();
+    },
+  };
+}
+
+test('focused settings buttons retain arrow steering and pause shortcuts', (t) => {
+  const game = setup(t);
+  game.controller.start();
+
+  for (const button of [{ id: 'sound' }, { id: 'music' }, { className: 'camera-button' }]) {
+    assert.equal(game.key('ArrowRight', { button }), true);
+    assert.match(game.state.nextSide, /^RIGHT/);
+    game.key('ArrowLeft', { button });
+    assert.match(game.state.nextSide, /^LEFT/);
+    game.key('Escape', { button });
+    assert.equal(game.state.mode, 'paused');
+    game.key('KeyP', { button });
+    assert.equal(game.state.mode, 'running');
+  }
+});
+
+test('Space and Enter on a focused button preserve native button activation', (t) => {
+  const game = setup(t);
+  game.controller.start();
+  const before = game.state;
+
+  for (const code of ['Space', 'Enter']) {
+    assert.equal(game.key(code, { button: { id: 'sound' } }), false);
+    assert.equal(game.state, before);
+  }
+
+  assert.equal(game.key('Space'), true);
+  assert.match(game.state.nextSide, /^RIGHT/);
+});
+
+test('an arrow key from the title starts the run on the requested side', (t) => {
+  const game = setup(t);
+  game.key('ArrowRight', { button: { className: 'menu-play' } });
+  assert.equal(game.state.mode, 'running');
+  assert.match(game.state.nextSide, /^RIGHT/);
+
+  game.controller.menu();
+  game.key('ArrowLeft', { button: { className: 'menu-play' } });
+  assert.equal(game.state.mode, 'running');
+  assert.match(game.state.nextSide, /^LEFT/);
+});
+
+test('invalid stored records cannot prevent future personal bests', (t) => {
+  const game = setup(t, { savedBest: 'Infinity' });
+  assert.equal(game.state.best, 0);
+  game.key('ArrowRight');
+  for (let frame = 0; frame < 200 && game.state.score === 0; frame++) game.tick(50);
+  assert.equal(game.state.best, 1);
+  assert.equal(game.state.celebration, true);
+});
+
+test('initial audio respects hidden documents and hidden gameplay pauses', (t) => {
+  const game = setup(t, { hidden: true });
+  assert.deepEqual(game.audioModes[0], { mode: 'ready', hidden: true });
+  game.changeVisibility(false);
+  game.controller.start();
+  game.changeVisibility(true);
+  assert.equal(game.state.mode, 'paused');
+  assert.deepEqual(game.audioModes.at(-1), { mode: 'paused', hidden: true });
+});
+
+test('controller cleanup removes listeners, animation frames, and owned resources', (t) => {
+  const game = setup(t);
+  assert.equal(game.listeners.size, 2);
+  assert.equal(game.frames.size, 1);
+  game.dispose();
+  game.controller.dispose();
+  assert.equal(game.listeners.size, 0);
+  assert.equal(game.frames.size, 0);
+  assert.deepEqual(game.disposalCounts, { renderer: 1, audio: 1 });
+});
