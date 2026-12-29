@@ -40,8 +40,6 @@ export const initialSnapshot = {
   kind: 'clear',
   sound: true,
   music: true,
-  tutorial: false,
-  riskHint: false,
   feedback: '',
   record: false,
   celebration: false,
@@ -58,9 +56,7 @@ export function createGameController(
   const savedBest = Number(read('switchyard-rail-best', 0));
   let best = Number.isFinite(savedBest) ? Math.max(0, savedBest) : 0,
     sound = read('switchyard-sound', 'on') !== 'off',
-    music = read('switchyard-music', 'on') !== 'off',
-    learned = read('switchyard-learned', 'no') === 'yes',
-    riskLearned = read('switchyard-timing-learned', 'no') === 'yes';
+    music = read('switchyard-music', 'on') !== 'off';
   let run = createRun(1),
     mode = 'ready',
     last = 0,
@@ -108,8 +104,6 @@ export function createGameController(
       kind,
       sound,
       music,
-      tutorial: mode === 'running' && !learned,
-      riskHint: mode === 'running' && !!part.risk && learned && !riskLearned,
       feedback,
       record,
       celebration: recordStarted >= 0,
@@ -160,10 +154,6 @@ export function createGameController(
     if (mode === 'ready') start();
     else if (mode === 'running') {
       choose(run);
-      if (!learned) {
-        learned = true;
-        write('switchyard-learned', 'yes');
-      }
       publish();
     } else if (mode === 'over' && now - overAt > 0.28) start();
   }
@@ -201,10 +191,6 @@ export function createGameController(
   function processEvents() {
     for (const e of run.events) {
       if (e.type === 'switch') cue('switch');
-      if (e.type === 'lock' && section(run.seed, e.index).risk && !riskLearned) {
-        riskLearned = true;
-        write('switchyard-timing-learned', 'yes');
-      }
       if (e.type === 'clear') {
         burst(e.timed ? 20 : 10, e.bonus ? 'cargo' : 'clear');
         const result = recordUpdate(best, record, run.score);

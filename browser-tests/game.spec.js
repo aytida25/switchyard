@@ -14,7 +14,12 @@ test('3D game runs in desktop Chromium and controls respond', async ({ page }) =
   await page.screenshot({ path: 'test-results/desktop-menu.png' });
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.next-signal')).toContainText('RIGHT');
+  await expect(page.locator('.switch-button')).toHaveAttribute(
+    'aria-label',
+    /^Switch track: RIGHT/,
+  );
+  await expect(page.getByText('NEXT SWITCH', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.tutorial, .risk-hint, .switch-button small')).toHaveCount(0);
   await page.getByRole('button', { name: 'Camera: dynamic. Change camera mode' }).click();
   await expect(
     page.getByRole('button', { name: 'Camera: cinematic. Change camera mode' }),
@@ -47,7 +52,10 @@ test('mobile touch controls and layout', async ({ page }) => {
   await expect(page.locator('#game')).toHaveAttribute('data-renderer', '3D');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.locator('.switch-button').click();
-  await expect(page.locator('.next-signal')).toContainText('RIGHT');
+  await expect(page.locator('.switch-button')).toHaveAttribute(
+    'aria-label',
+    /^Switch track: RIGHT/,
+  );
   await page.screenshot({ path: 'test-results/mobile-play.png' });
   const bounds = await page.locator('.switch-button').boundingBox();
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(844);
@@ -71,6 +79,7 @@ test('title screen controls and small-screen layout', async ({ page }) => {
   await page.goto('/');
   const menu = page.getByRole('region', { name: 'Start game' });
   await expect(menu).toBeVisible();
+  await expect(menu.locator('.menu-game-kind, .menu-scenery-label')).toHaveCount(0);
   await expect(menu.getByText('PERSONAL BEST')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'How to play' }).click();
@@ -208,6 +217,7 @@ test('collision plays a cinematic crash before game over and restarts cleanly', 
   expect(result.cueToOver).toBeGreaterThanOrEqual(1150);
   expect(result.sweeps).toBeGreaterThanOrEqual(5);
   await expect(page.locator('.stat').first().locator('strong')).toHaveText('0');
+  await expect(page.getByText('Space also restarts the run.', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Play again', exact: true }).click();
   await expect(game).toHaveClass('running');
   expect(errors).toEqual([]);
@@ -264,7 +274,7 @@ test('personal best ties do not celebrate, double whistle fires once, later reco
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   const game = page.locator('#game'),
     score = page.locator('.stat').first().locator('strong'),
-    signal = page.locator('.next-signal');
+    switchControl = page.locator('.switch-button');
   const advanceUntil = async (check) => {
     await expect
       .poll(
@@ -280,7 +290,8 @@ test('personal best ties do not celebrate, double whistle fires once, later reco
   await advanceUntil(async () => (await score.textContent()) === '1');
   await expect(game).toHaveAttribute('data-celebrating', 'no');
   // The next junction should always be taken along the safe side.
-  if ((await signal.getAttribute('data-kind')) === 'blocked') await page.keyboard.press('Space');
+  if ((await switchControl.getAttribute('aria-label')).includes('ONCOMING'))
+    await page.keyboard.press('Space');
   await advanceUntil(async () => (await game.getAttribute('data-celebrating')) === 'yes');
   await expect(page.getByRole('status')).toContainText('NEW PERSONAL BEST');
   const saved = await page.evaluate(() => Number(localStorage.getItem('switchyard-rail-best')));
@@ -290,7 +301,8 @@ test('personal best ties do not celebrate, double whistle fires once, later reco
     .toBeGreaterThanOrEqual(6);
   await advanceUntil(async () => (await game.getAttribute('data-celebrating')) === 'no');
   await expect(game).toHaveClass('running');
-  if ((await signal.getAttribute('data-kind')) === 'blocked') await page.keyboard.press('Space');
+  if ((await switchControl.getAttribute('aria-label')).includes('ONCOMING'))
+    await page.keyboard.press('Space');
   await advanceUntil(() =>
     page.evaluate(
       (previous) => Number(localStorage.getItem('switchyard-rail-best')) > previous,
@@ -319,9 +331,12 @@ test('keyboard controls work after settings changes and pause focuses its dialog
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.getByRole('button', { name: 'Mute sound', exact: true }).click();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.next-signal')).toContainText('RIGHT');
+  await expect(page.locator('.switch-button')).toHaveAttribute(
+    'aria-label',
+    /^Switch track: RIGHT/,
+  );
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('.next-signal')).toContainText('LEFT');
+  await expect(page.locator('.switch-button')).toHaveAttribute('aria-label', /^Switch track: LEFT/);
   await page.keyboard.press('Escape');
   const dialog = page.getByRole('dialog', { name: 'Paused' });
   await expect(dialog).toBeVisible();

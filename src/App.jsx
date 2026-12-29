@@ -126,13 +126,6 @@ function Hud({ state, pause, toggleSound, toggleMusic, toggleCamera, cinematic, 
         </div>
         <b id="paceValue">{state.pace}</b>
       </div>
-      {active && (
-        <div className="next-signal" data-kind={state.kind}>
-          <span className="signal-dot" />
-          <span>NEXT SWITCH</span>
-          <strong>{state.nextSide}</strong>
-        </div>
-      )}
     </>
   );
 }
@@ -154,7 +147,6 @@ function StartMenu({
           <div className="menu-mark">
             <RailMark />
           </div>
-          <div className="menu-game-kind">Endless railway arcade</div>
         </div>
         <h1>
           Switch<span>yard</span>
@@ -223,9 +215,6 @@ function StartMenu({
           </>
         )}
       </div>
-      <div className="menu-scenery-label">
-        <i /> {rendererMode === '3D' ? 'Forest district' : '2D mode'}
-      </div>
     </section>
   );
 }
@@ -269,16 +258,16 @@ function GameOver({ state, start, menu }) {
         <button className="secondary" onClick={menu}>
           Main menu
         </button>
-        <small className="sub">Space also restarts the run.</small>
       </div>
     </section>
   );
 }
-function SwitchControl({ onSwitch }) {
+function SwitchControl({ onSwitch, selectedRoute }) {
   return (
     <div className="control">
       <button
         className="switch-button"
+        aria-label={'Switch track: ' + selectedRoute}
         onPointerDown={(e) => {
           e.preventDefault();
           onSwitch();
@@ -297,9 +286,7 @@ function SwitchControl({ onSwitch }) {
           />
           <circle cx="18" cy="21" r="3" fill="currentColor" />
         </svg>
-        <span>
-          SWITCH TRACK<small>Tap anywhere or press Space</small>
-        </span>
+        <span>SWITCH TRACK</span>
       </button>
     </div>
   );
@@ -357,19 +344,6 @@ export default function App() {
           toggleMusic={toggleMusic}
         />
       )}
-      {state.tutorial && (
-        <div className="tutorial">
-          <span>TAP TO SWITCH</span>
-          <small>Choose before the fork; then the route is locked.</small>
-        </div>
-      )}
-      {state.riskHint && (
-        <div className="risk-hint">
-          AMBER CROSSING · +4 POINTS
-          <br />
-          <small>White needle = arrival; green arc = clear.</small>
-        </div>
-      )}
       {state.celebration && (
         <div className="record-celebration" role="status">
           <div className="record-emblem" aria-hidden="true">
@@ -404,7 +378,9 @@ export default function App() {
       <div className={'moment' + (state.feedback ? ' show' : '')} aria-live="polite">
         {state.feedback}
       </div>
-      {state.mode === 'running' && <SwitchControl onSwitch={switchTrack} />}
+      {state.mode === 'running' && (
+        <SwitchControl onSwitch={switchTrack} selectedRoute={state.nextSide} />
+      )}
       {state.mode === 'paused' && <PauseMenu resume={pause} menu={menu} />}
       {state.mode === 'over' && <GameOver state={state} start={start} menu={menu} />}
     </main>

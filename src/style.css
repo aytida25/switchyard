@@ -180,31 +180,6 @@ canvas {
   background: #f5c665;
   transition: width 0.2s;
 }
-.next-signal {
-  position: absolute;
-  top: calc(92px + env(safe-area-inset-top, 0px));
-  left: 20px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  background: #142b27d9;
-  padding: 7px 10px;
-  border-radius: 8px;
-  font-size: 11px;
-  letter-spacing: 0.07em;
-  border: 1px solid #6f9671;
-  pointer-events: none;
-}
-.signal-dot {
-  background: #9cf5af;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  box-shadow: 0 0 7px #b0facc;
-}
-.next-signal strong {
-  color: #fff5c5;
-}
 .overlay {
   position: absolute;
   inset: 0;
@@ -357,34 +332,6 @@ h1 span {
   font-weight: 900;
   color: #f7d17c;
 }
-.tutorial {
-  position: absolute;
-  z-index: 2;
-  pointer-events: none;
-  left: 50%;
-  bottom: calc(106px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 94%;
-  text-align: center;
-  padding: 9px 14px;
-  border: 1px solid #d8c37c;
-  border-radius: 12px;
-  background: #20372fef;
-  box-shadow: 0 3px #122921;
-}
-.tutorial span {
-  display: block;
-  color: #ffd885;
-  font-size: 15px;
-  letter-spacing: 0.1em;
-}
-.tutorial small {
-  display: block;
-  color: #d3e2c4;
-  margin-top: 3px;
-  font-size: 13px;
-}
 .moment {
   position: absolute;
   z-index: 2;
@@ -433,18 +380,10 @@ h1 span {
   padding: 9px 13px;
   touch-action: none;
 }
-.switch-button span small {
-  display: block;
-  font-size: 11px;
-  letter-spacing: 0;
-  font-weight: 550;
-  margin-top: 2px;
-}
 .switch-button svg {
   flex: none;
 }
-.ready .pace,
-.ready .next-signal {
+.ready .pace {
   display: none;
 }
 @media (max-width: 650px) {
@@ -488,13 +427,6 @@ h1 span {
     top: calc(106px + env(safe-area-inset-top, 0px));
     font-size: 10px;
     padding: 4px 8px;
-  }
-  .next-signal {
-    top: calc(139px + env(safe-area-inset-top, 0px));
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: 10px;
-    padding: 5px 9px;
   }
   .start-card,
   .dialog {
@@ -541,11 +473,6 @@ h1 span {
   }
   .pace {
     top: 54px;
-  }
-  .next-signal {
-    top: 58px;
-    left: 12px;
-    transform: none;
   }
   .overlay {
     padding: 47px 10px 10px;
@@ -603,16 +530,6 @@ h1 span {
     bottom: 8px;
     width: 255px;
   }
-  .tutorial {
-    bottom: 68px;
-    padding: 6px 10px;
-  }
-  .tutorial span {
-    font-size: 13px;
-  }
-  .tutorial small {
-    font-size: 11px;
-  }
 }
 @media (max-width: 360px) {
   .wordmark {
@@ -640,12 +557,7 @@ h1 span {
     transition: none !important;
   }
 }
-.signal-dot {
-  background: #f4c965;
-  box-shadow: 0 0 7px #f4c965aa;
-}
-.crashing .control,
-.crashing .next-signal {
+.crashing .control {
   display: none;
 }
 .stage-name {
@@ -664,49 +576,11 @@ h1 span {
   background: #ffd065;
   box-shadow: 0 0 8px #ffc96376;
 }
-.risk-hint {
-  position: absolute;
-  left: 50%;
-  bottom: calc(106px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  z-index: 2;
-  text-align: center;
-  background: #202d28ed;
-  border: 1px solid #e7bb5d;
-  padding: 8px 14px;
-  border-radius: 10px;
-  color: #ffdb8b;
-  font-size: 12px;
-  font-weight: 850;
-  pointer-events: none;
-  white-space: nowrap;
-  box-shadow: 0 3px #132820;
-}
-.risk-hint small {
-  color: #e4e8d1;
-  font-size: 12px;
-  font-weight: 600;
-}
 .run-detail {
   color: #c0d1b7;
   font-size: 13px;
   margin: -5px 0 13px;
   font-weight: 650;
-}
-.next-signal[data-kind='timed'] {
-  border-color: #e7bb5d;
-}
-.next-signal[data-kind='blocked'] .signal-dot {
-  background: #ff7964;
-  box-shadow: 0 0 7px #f78a6c77;
-}
-.next-signal[data-kind='clear'] .signal-dot {
-  background: #b0f4a2;
-  box-shadow: 0 0 7px #b0f4a277;
-}
-.next-signal[data-kind='timed'] .signal-dot {
-  background: #ffda77;
-  box-shadow: 0 0 7px #f9c85b;
 }
 .instruction {
   gap: 7px;
@@ -733,33 +607,14 @@ h1 span {
   .signal-mini {
     padding: 6px;
   }
-  .risk-hint {
-    max-width: 94%;
-    font-size: 11px;
-  }
-  .risk-hint small {
-    font-size: 11px;
-  }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  .risk-hint {
-    bottom: 67px;
-    padding: 5px 9px;
-  }
   .run-detail {
     margin: 0 0 7px;
   }
   .start-card > p {
     font-size: 14px;
   }
-}
-.next-signal {
-  width: max-content;
-  max-width: calc(100% - 20px);
-  white-space: nowrap;
-}
-.next-signal .signal-dot {
-  flex: none;
 }
 #root {
   width: 100%;
@@ -901,12 +756,6 @@ h1 span {
   place-items: center;
   background: #183b32;
   color: #f5d58a;
-}
-.menu-game-kind {
-  font-size: 11px;
-  font-weight: 750;
-  text-transform: uppercase;
-  letter-spacing: 0.15em;
 }
 .menu-panel h1 {
   font-size: clamp(52px, 7vw, 96px);
@@ -1059,30 +908,6 @@ h1 span {
 .rule-dot.timed {
   background: #ffd074;
 }
-.menu-scenery-label {
-  position: absolute;
-  bottom: max(24px, env(safe-area-inset-bottom));
-  right: max(24px, env(safe-area-inset-right));
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  background: #122f28ad;
-  border: 1px solid #b2c7a96b;
-  padding: 7px 11px;
-  border-radius: 6px;
-  color: #f5efdb;
-  font-size: 10px;
-  font-weight: 750;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  pointer-events: none;
-}
-.menu-scenery-label i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #b7dea0;
-}
 @media (orientation: portrait), (max-width: 600px) and (min-height: 501px) {
   .start-screen {
     padding: 14px max(19px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom))
@@ -1107,9 +932,6 @@ h1 span {
   .menu-mark svg {
     width: 20px;
     height: 20px;
-  }
-  .menu-game-kind {
-    font-size: 9px;
   }
   .menu-panel h1 {
     font-size: clamp(54px, 15vw, 82px);
@@ -1151,11 +973,6 @@ h1 span {
   }
   .menu-settings button {
     min-height: 39px;
-  }
-  .menu-scenery-label {
-    top: max(15px, env(safe-area-inset-top));
-    bottom: auto;
-    right: 15px;
   }
   .menu-help {
     max-width: none;
@@ -1222,9 +1039,6 @@ h1 span {
   .menu-mark svg {
     width: 19px;
     height: 19px;
-  }
-  .menu-game-kind {
-    font-size: 9px;
   }
   .menu-tagline {
     font-size: 12px;
