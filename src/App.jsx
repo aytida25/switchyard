@@ -1,19 +1,86 @@
 import React from 'react';
 import { useSwitchyard } from './useSwitchyard.js';
-function RailMark() {
+
+function Icon({ children, size = 20 }) {
   return (
-    <svg viewBox="0 0 28 28" width="25" height="25" aria-hidden="true">
-      <path
-        d="M14 24V12Q14 8 6 4M14 12Q14 8 22 4"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="3.8"
-        strokeLinecap="round"
-      />
-      <circle cx="14" cy="17" r="2.5" fill="#f4c965" />
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
     </svg>
   );
 }
+
+function RailMark() {
+  return (
+    <svg
+      viewBox="0 0 28 28"
+      width="25"
+      height="25"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="7" y="4" width="14" height="17" rx="4" />
+      <rect x="10" y="7" width="8" height="5" rx="1.5" />
+      <path d="M7 15h14M10 21l-3 4m11-4 3 4M8.5 23h11" />
+      <circle cx="10.5" cy="18" r="0.8" fill="currentColor" stroke="none" />
+      <circle cx="17.5" cy="18" r="0.8" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function SoundIcon({ enabled }) {
+  return (
+    <Icon>
+      <path d="M3 9h4l5-4v14l-5-4H3z" />
+      {enabled ? (
+        <path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" />
+      ) : (
+        <path d="m16 9 5 6m0-6-5 6" />
+      )}
+    </Icon>
+  );
+}
+
+function MusicIcon({ enabled }) {
+  return (
+    <Icon>
+      <path d="M9 17V5l11-2v12M9 8l11-2" />
+      <ellipse cx="6" cy="18" rx="3" ry="2" />
+      <ellipse cx="17" cy="16" rx="3" ry="2" />
+      {!enabled && <path d="m3 3 18 18" />}
+    </Icon>
+  );
+}
+
+function PlayIcon() {
+  return (
+    <Icon>
+      <path d="m9 5 11 7-11 7z" />
+    </Icon>
+  );
+}
+
+function PauseIcon() {
+  return (
+    <Icon>
+      <path d="M8 5v14M16 5v14" />
+    </Icon>
+  );
+}
+
 function Hud({ state, pause, toggleSound, toggleMusic, toggleCamera, cinematic, rendererMode }) {
   const active = state.mode === 'running';
   return (
@@ -46,19 +113,10 @@ function Hud({ state, pause, toggleSound, toggleMusic, toggleCamera, cinematic, 
               onClick={toggleCamera}
               aria-pressed={cinematic !== 'steady'}
             >
-              <svg
-                width="19"
-                height="19"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
+              <Icon>
                 <rect x="3" y="6" width="13" height="12" rx="2" />
                 <path d="m16 10 5-3v10l-5-3" />
-              </svg>
+              </Icon>
               <small>
                 {cinematic === 'dynamic' ? 'DYN' : cinematic === 'cinematic' ? 'CINE' : 'FIX'}
               </small>
@@ -72,26 +130,7 @@ function Hud({ state, pause, toggleSound, toggleMusic, toggleCamera, cinematic, 
             aria-pressed={state.sound}
             onClick={toggleSound}
           >
-            <svg
-              viewBox="0 0 24 24"
-              width="19"
-              height="19"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <path d="M3 9h4l5-4v14l-5-4H3z" />
-              {state.sound ? (
-                <>
-                  <path d="M16 8q4 4 0 8" />
-                  <path d="M19 5q7 7 0 14" />
-                </>
-              ) : (
-                <path d="m16 9 5 6m0-6-5 6" />
-              )}
-            </svg>
+            <SoundIcon enabled={state.sound} />
           </button>
           <button
             className="icon-button music-button"
@@ -101,7 +140,7 @@ function Hud({ state, pause, toggleSound, toggleMusic, toggleCamera, cinematic, 
             aria-pressed={state.music}
             onClick={toggleMusic}
           >
-            {state.music ? '♪' : '♪̸'}
+            <MusicIcon enabled={state.music} />
           </button>
           <button
             className="icon-button"
@@ -111,7 +150,7 @@ function Hud({ state, pause, toggleSound, toggleMusic, toggleCamera, cinematic, 
             disabled={!active && state.mode !== 'paused'}
             onClick={pause}
           >
-            {state.mode === 'paused' ? '▶' : 'Ⅱ'}
+            {state.mode === 'paused' ? <PlayIcon /> : <PauseIcon />}
           </button>
         </div>
       </div>
@@ -171,7 +210,10 @@ function StartMenu({
               </div>
             </div>
             <button className="menu-back" autoFocus onClick={() => setHelp(false)}>
-              ← Back
+              <Icon>
+                <path d="m10 5-7 7 7 7M3 12h18" />
+              </Icon>
+              <span>Back</span>
             </button>
           </div>
         ) : (
@@ -183,12 +225,13 @@ function StartMenu({
             </div>
             <button className="menu-play" autoFocus onClick={onPlay}>
               <span>Play</span>
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                <path fill="currentColor" d="M8 5v14l11-7z" />
-              </svg>
+              <PlayIcon />
             </button>
             <button className="menu-help-button" onClick={() => setHelp(true)}>
-              How to play <span aria-hidden="true">↗</span>
+              How to play{' '}
+              <Icon>
+                <path d="M7 17 17 7M7 7h10v10" />
+              </Icon>
             </button>
             <div className="menu-settings">
               <button
@@ -222,6 +265,9 @@ function PauseMenu({ resume, menu }) {
   return (
     <section className="overlay" role="dialog" aria-modal="true" aria-labelledby="paused-title">
       <div className="dialog">
+        <div className="dialog-mark" aria-hidden="true">
+          <PauseIcon />
+        </div>
         <h2 id="paused-title">Paused</h2>
         <button className="primary" autoFocus onClick={resume}>
           Resume
@@ -237,6 +283,9 @@ function GameOver({ state, start, menu }) {
   return (
     <section className="overlay" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
       <div className="dialog">
+        <div className="dialog-mark" aria-hidden="true">
+          <RailMark />
+        </div>
         <span className="over-tag">{state.record ? 'NEW BEST!' : 'RUN COMPLETE'}</span>
         <h2 id="game-over-title">{state.reason}</h2>
         <div className="final-stats">
@@ -276,16 +325,10 @@ function SwitchControl({ onSwitch, selectedRoute }) {
           if (e.detail === 0) onSwitch();
         }}
       >
-        <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
-          <path
-            d="M18 30V14Q18 9 6 5M18 14Q18 9 30 5"
-            stroke="currentColor"
-            fill="none"
-            strokeWidth="4.5"
-            strokeLinecap="round"
-          />
-          <circle cx="18" cy="21" r="3" fill="currentColor" />
-        </svg>
+        <Icon size={24}>
+          <path d="M12 21V10c0-3-3-5-7-7m7 7c0-3 3-5 7-7" />
+          <path d="m3 7 2-4 4 2m6 0 4-2 2 4" />
+        </Icon>
         <span>SWITCH TRACK</span>
       </button>
     </div>
