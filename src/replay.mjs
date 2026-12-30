@@ -1,0 +1,63 @@
+import { choose, createRun, step } from './simulation.mjs';
+
+export const REPLAY_VERSION = 1;
+export const MAX_REPLAY_EVENTS = 100000;
+export const MAX_REPLAY_SECONDS = 900;
+
+// Record the exact simulation delta, not real-world or rendering time.
+// A zero is one track-switch input; positive values advance the simulation.
+export function createReplayRecorder(seed, invincible) {
+  if (invincible) return null;
+  const events = [];
+  let seconds = 0;
+  let eligible = true;
+  return {
+    add(delta) {
+      if (!eligible) return;
+      seconds += delta;
+      if (events.length >= MAX_REPLAY_EVENTS || seconds > MAX_REPLAY_SECONDS) {
+        eligible = false;
+        events.length = 0;
+        return;
+      }
+      events.push(delta);
+    },
+    complete(run) {
+      if (!eligible || !run.dead || run.invincible || run.score <= 0) return null;
+      return { version: REPLAY_VERSION, seed, events: [...events], score: run.score };
+    },
+  };
+}
+
+export function verifyReplay(proof) {
+  if (
+    !proof ||
+    proof.version !== REPLAY_VERSION ||
+    !Number.isInteger(proof.seed) ||
+    proof.seed < 0 ||
+    proof.seed > 0xffffffff ||
+    !Number.isInteger(proof.score) ||
+    proof.score <= 0 ||
+    !Array.isArray(proof.events) ||
+    proof.events.length === 0 ||
+    proof.events.length > MAX_REPLAY_EVENTS
+  )
+    return null;
+
+  let seconds = 0;
+  for (const delta of proof.events) {
+    if (!Number.isFinite(delta) || delta < 0 || delta > 0.07) return null;
+    seconds += delta;
+    if (seconds > MAX_REPLAY_SECONDS) return null;
+  }
+
+  const run = createRun(proof.seed);
+  for (const delta of proof.events) {
+    if (run.dead) return null;
+    if (delta === 0) choose(run);
+    else step(run, delta);
+    run.events.length = 0;
+  }
+  if (!run.dead || run.score !== proof.score) return null;
+  return { score: run.score, stage: run.stage + 1 };
+}

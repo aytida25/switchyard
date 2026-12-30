@@ -13,6 +13,7 @@ import { createCanvasRenderer } from './renderer.mjs';
 import { createSound } from './sound.mjs';
 import { CRASH_DURATION } from './crash.mjs';
 import { RECORD_DURATION, recordUpdate, celebrationStep } from './record.mjs';
+import { createReplayRecorder } from './replay.mjs';
 const read = (key, fallback) => {
   try {
     return localStorage.getItem(key) ?? fallback;
@@ -35,6 +36,7 @@ const CHEAT_CODES = new Map([
 export const initialSnapshot = {
   mode: 'ready',
   invincible: false,
+  completedReplay: null,
   score: 0,
   best: 0,
   stage: 1,
@@ -77,7 +79,9 @@ export function createGameController(
     disposed = false,
     slowUntil = 0,
     warned = -1,
-    recordStarted = -1;
+    recordStarted = -1,
+    replay = null,
+    completedReplay = null;
   const renderer = rendererFactory(canvas),
     audio = soundFactory(sound, music);
   audio.setMode(mode, document.hidden);
@@ -100,6 +104,7 @@ export function createGameController(
     onChange({
       mode,
       invincible: run.invincible,
+      completedReplay,
       score: run.score,
       best,
       stage: run.stage + 1,
@@ -135,6 +140,8 @@ export function createGameController(
     finishRecord();
     audio.unlock();
     run = createRun(nextSeed++, { invincible: run.invincible });
+    replay = createReplayRecorder(run.seed, run.invincible);
+    completedReplay = null;
     renderer.reset();
     crashStarted = 0;
     record = false;
@@ -149,6 +156,8 @@ export function createGameController(
   function menu() {
     finishRecord();
     run = createRun(nextSeed, { invincible: run.invincible });
+    replay = null;
+    completedReplay = null;
     renderer.reset();
     crashStarted = 0;
     record = false;
@@ -170,7 +179,7 @@ export function createGameController(
     audio.unlock();
     if (mode === 'ready') start();
     else if (mode === 'running') {
-      choose(run);
+      if (choose(run)) replay?.add(0);
       publish();
     } else if (mode === 'over' && now - overAt > 0.28) start();
   }
@@ -268,8 +277,12 @@ export function createGameController(
     }
     let actualSpeed = run.speed * (now < slowUntil ? 0.65 : 1);
     if (mode === 'running') {
-      if (recordStarted >= 0) actualSpeed = celebrationStep(run, dt);
-      else step(run, dt * (now < slowUntil ? 0.65 : 1));
+      if (recordStarted >= 0) actualSpeed = celebrationStep(run, dt, (delta) => replay?.add(delta));
+      else {
+        const delta = dt * (now < slowUntil ? 0.65 : 1);
+        if (delta > 0) replay?.add(delta);
+        step(run, delta);
+      }
       const p = section(run.seed, run.target);
       if (
         recordStarted < 0 &&
@@ -288,6 +301,8 @@ export function createGameController(
     }
     if (mode === 'crashing' && performance.now() / 1000 >= overAt) {
       overAt = now;
+      completedReplay = replay?.complete(run) ?? null;
+      replay = null;
       show('over');
     }
     if (toastUntil && now > toastUntil) {
@@ -333,6 +348,7 @@ export function createGameController(
   function keydown(e) {
     if (e.repeat) return;
     if (e.target?.closest?.('input, textarea, select, [contenteditable], .menu-cheats')) return;
+    if (e.target?.closest?.('.leaderboard-panel')) return;
     // Let focused buttons handle their native activation without a second game action.
     if (e.target?.closest?.('button') && (e.code === 'Space' || e.code === 'Enter')) return;
     if (['Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {

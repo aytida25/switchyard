@@ -399,3 +399,12 @@ test('hidden cheat menu works on mobile and invincible runs do not save highscor
   await expect(page.getByRole('status')).toHaveText('Normal mode restored.');
   await expect(game).toHaveAttribute('data-invincible', 'no');
 });
+
+test('leaderboard remains usable when no backend is configured', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Leaderboard' }).click();
+  await expect(page.getByRole('heading', { name: 'Leaderboard' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+});

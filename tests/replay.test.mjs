@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { choose, createRun, section, step } from '../src/simulation.mjs';
+import { createReplayRecorder, verifyReplay } from '../src/replay.mjs';
+import { celebrationStep } from '../src/record.mjs';
+
+function completedRun() {
+  const run = createRun(1);
+  const trace = createReplayRecorder(run.seed, false);
+  function select(side) {
+    if (run.selection !== side) {
+      choose(run);
+      trace.add(0);
+    }
+  }
+  let frames = 0;
+  while (!run.dead && frames++ < 10000) {
+    const part = section(run.seed, run.target);
+    if (run.cleared < 5) select(part.safe || part.cargo || 1);
+    else select(part.hazard || part.risk || 1);
+    const dt = frames % 2 ? 0.02 : 0.06;
+    if (run.cleared === 1 && frames < 250)
+      celebrationStep(run, dt, (delta) => trace.add(delta));
+    else {
+      trace.add(dt);
+      step(run, dt);
+    }
+    run.events.length = 0;
+  }
+  assert(run.dead);
+  assert(run.score > 0);
+  return { run, proof: trace.complete(run) };
+}
+
+test('server recomputes a completed ordinary run, including slow motion', () => {
+  const { run, proof } = completedRun();
+  assert.deepEqual(verifyReplay(proof), { score: run.score, stage: run.stage + 1 });
+  assert.equal(verifyReplay({ ...proof, score: proof.score + 100 }), null);
+  assert.equal(verifyReplay({ ...proof, events: proof.events.slice(0, -1) }), null);
+  assert.equal(verifyReplay({ ...proof, events: [...proof.events, 0] }), null);
+  assert.equal(verifyReplay({ ...proof, version: 0 }), null);
+  assert.equal(verifyReplay({ ...proof, events: [1.9] }), null);
+});
+
+test('invincible runs and unfinished games cannot produce a submission', () => {
+  assert.equal(createReplayRecorder(1, true), null);
+  assert.equal(createReplayRecorder(1, false).complete(createRun(1)), null);
+});
+
+test('server uses the exact same replay and movement rules as the browser', async () => {
+  for (const path of ['simulation.mjs', 'replay.mjs']) {
+    const client = await readFile(new URL('../src/' + path, import.meta.url));
+    const server = await readFile(
+      new URL('../supabase/functions/_shared/' + path, import.meta.url),
+    );
+    assert.deepEqual(server, client, path);
+  }
+});
