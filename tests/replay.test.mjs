@@ -20,9 +20,9 @@ function completedRun() {
     if (run.cleared < 5) select(part.safe || part.cargo || 1);
     else select(part.hazard || part.risk || 1);
     const dt = frames % 2 ? 0.02 : 0.06;
-    if (run.cleared === 1 && frames < 250)
+    if (run.cleared === 1 && frames < 250) {
       celebrationStep(run, dt, (delta) => trace.add(delta));
-    else {
+    } else {
       trace.add(dt);
       step(run, dt);
     }
