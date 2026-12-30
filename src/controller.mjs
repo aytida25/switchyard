@@ -198,7 +198,11 @@ export function createGameController(
     // Persist the proof at impact or retirement, before rendering any
     // celebration/results UI. Starting a new run cannot delete the outbox.
     if (completedReplay && cloudGarage) {
-      try { completedRunId = onCompleted(completedReplay); } catch { completedRunId = null; }
+      try {
+        completedRunId = onCompleted(completedReplay);
+      } catch {
+        completedRunId = null;
+      }
     }
   }
   function menu() {

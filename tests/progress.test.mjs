@@ -6,7 +6,9 @@ import { makeProfile, storeProfile } from '../src/profile.mjs';
 function storage() {
   const values = new Map();
   return {
-    get length() { return values.size; },
+    get length() {
+      return values.size;
+    },
     key: (index) => [...values.keys()][index] ?? null,
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, String(value)),
@@ -15,27 +17,58 @@ function storage() {
 }
 
 function server() {
-  let snapshot = { profile: { nickname: '', avatar: 'conductor' }, garage: { balance: 0, owned: ['golden'], selected: 'golden' }, bestDistance: 0, rank: null, revision: 0 };
+  let snapshot = {
+    profile: { nickname: '', avatar: 'conductor' },
+    garage: { balance: 0, owned: ['golden'], selected: 'golden' },
+    bestDistance: 0,
+    rank: null,
+    revision: 0,
+  };
   const seen = new Set();
   let offline = false;
   let failAfterWrite = false;
   return {
-    offline: (value) => { offline = value; },
-    failAfterWrite: () => { failAfterWrite = true; },
+    offline: (value) => {
+      offline = value;
+    },
+    failAfterWrite: () => {
+      failAfterWrite = true;
+    },
     state: () => snapshot,
     request: async (body) => {
       if (offline) throw new Error('Connection lost');
       if (body.action === 'profile') {
-        snapshot = { ...snapshot, profile: { nickname: body.nickname, avatar: body.avatar }, rank: body.nickname && snapshot.bestDistance ? 1 : null, revision: snapshot.revision + 1 };
+        snapshot = {
+          ...snapshot,
+          profile: { nickname: body.nickname, avatar: body.avatar },
+          rank: body.nickname && snapshot.bestDistance ? 1 : null,
+          revision: snapshot.revision + 1,
+        };
       }
       if (body.action === 'run' && !seen.has(body.runId)) {
         seen.add(body.runId);
-        snapshot = { ...snapshot, garage: { ...snapshot.garage, balance: snapshot.garage.balance + body.proof.score }, bestDistance: Math.max(snapshot.bestDistance, body.proof.distance), revision: snapshot.revision + 1 };
-        if (failAfterWrite) { failAfterWrite = false; throw new Error('Response lost after commit'); }
+        snapshot = {
+          ...snapshot,
+          garage: { ...snapshot.garage, balance: snapshot.garage.balance + body.proof.score },
+          bestDistance: Math.max(snapshot.bestDistance, body.proof.distance),
+          revision: snapshot.revision + 1,
+        };
+        if (failAfterWrite) {
+          failAfterWrite = false;
+          throw new Error('Response lost after commit');
+        }
       }
       if (body.action === 'purchase') {
         const owned = snapshot.garage.owned.includes(body.trainId);
-        snapshot = { ...snapshot, garage: { balance: snapshot.garage.balance - (owned ? 0 : 15), owned: owned ? snapshot.garage.owned : [...snapshot.garage.owned, body.trainId], selected: body.trainId }, revision: snapshot.revision + 1 };
+        snapshot = {
+          ...snapshot,
+          garage: {
+            balance: snapshot.garage.balance - (owned ? 0 : 15),
+            owned: owned ? snapshot.garage.owned : [...snapshot.garage.owned, body.trainId],
+            selected: body.trainId,
+          },
+          revision: snapshot.revision + 1,
+        };
       }
       return structuredClone(snapshot);
     },
@@ -65,7 +98,15 @@ test('an offline guest result survives reload and gets published after naming', 
   const backend = server();
   const player = getOrCreatePlayer(device);
   let latest;
-  const create = (p) => createProgressStore({ storage: device, player: p, request: backend.request, changed: (view) => { latest = view; } });
+  const create = (p) =>
+    createProgressStore({
+      storage: device,
+      player: p,
+      request: backend.request,
+      changed: (view) => {
+        latest = view;
+      },
+    });
   backend.offline(true);
   const first = create(player);
   const id = first.enqueue({ score: 7, distance: 1350 });
@@ -94,12 +135,22 @@ test('an offline guest result survives reload and gets published after naming', 
   assert.equal(getOrCreatePlayer(device).pendingSync, false);
 });
 test('rejected run does not block valid later offline results', async () => {
-  const device = storage(), player = getOrCreatePlayer(device), backend = server();
+  const device = storage(),
+    player = getOrCreatePlayer(device),
+    backend = server();
   let latest;
-  const store = createProgressStore({ storage: device, player, changed: (view) => { latest = view; }, request: (body) => {
-    if (body.action === 'run' && body.proof.bad) throw Object.assign(new Error('Rejected'), { status: 422 });
-    return backend.request(body);
-  } });
+  const store = createProgressStore({
+    storage: device,
+    player,
+    changed: (view) => {
+      latest = view;
+    },
+    request: (body) => {
+      if (body.action === 'run' && body.proof.bad)
+        throw Object.assign(new Error('Rejected'), { status: 422 });
+      return backend.request(body);
+    },
+  });
   const invalid = store.enqueue({ bad: true });
   const valid = store.enqueue({ score: 4, distance: 1000 });
   await store.sync();

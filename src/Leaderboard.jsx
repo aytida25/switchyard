@@ -34,10 +34,18 @@ export function Leaderboard({ back, progress, profile }) {
         <p>Online leaderboard is unavailable in this preview. Local personal bests still work.</p>
       ) : (
         <div className="leaderboard-list" aria-live="polite">
-          {progress?.snapshot && <div className="leaderboard-empty">
-            <p>Your verified best: {formatDistance(progress.snapshot.bestDistance)}</p>
-            <p>{profile?.nickname ? (progress.snapshot.rank ? 'Your rank: #' + progress.snapshot.rank : 'Complete a run to rank.') : 'Guest results are saved privately. Choose a name to appear on the leaderboard.'}</p>
-          </div>}
+          {progress?.snapshot && (
+            <div className="leaderboard-empty">
+              <p>Your verified best: {formatDistance(progress.snapshot.bestDistance)}</p>
+              <p>
+                {profile?.nickname
+                  ? progress.snapshot.rank
+                    ? 'Your rank: #' + progress.snapshot.rank
+                    : 'Complete a run to rank.'
+                  : 'Guest results are saved privately. Choose a name to appear on the leaderboard.'}
+              </p>
+            </div>
+          )}
           {progress?.pending > 0 && <p>{progress.pending} run(s) awaiting sync.</p>}
           {loadError ? (
             <div className="leaderboard-empty">
@@ -92,12 +100,22 @@ export function Leaderboard({ back, progress, profile }) {
 export function ScoreSubmission({ state, profile, progress }) {
   if (state.invincible) return <p className="score-status">Practice run · not ranked</p>;
   if (!leaderboardConfigured || state.distance <= 0) return null;
-  if (!state.completedReplay) return <p className="score-status">This run is not eligible for online ranking.</p>;
-  if (!state.completedRunId) return <p className="score-status">Could not queue this run. Local best retained.</p>;
+  if (!state.completedReplay)
+    return <p className="score-status">This run is not eligible for online ranking.</p>;
+  if (!state.completedRunId)
+    return <p className="score-status">Could not queue this run. Local best retained.</p>;
   const receipt = progress?.receipts?.[state.completedRunId];
-  const label = receipt === 'saved'
-    ? (profile?.nickname ? 'Distance and points saved' : 'Guest result saved privately · name your profile anytime')
-    : receipt === 'rejected' ? 'Run could not be verified · local best retained'
-    : 'Run queued · will sync automatically';
-  return <p className="score-status" role="status">{label}</p>;
+  const label =
+    receipt === 'saved'
+      ? profile?.nickname
+        ? 'Distance and points saved'
+        : 'Guest result saved privately · name your profile anytime'
+      : receipt === 'rejected'
+        ? 'Run could not be verified · local best retained'
+        : 'Run queued · will sync automatically';
+  return (
+    <p className="score-status" role="status">
+      {label}
+    </p>
+  );
 }

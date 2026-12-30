@@ -93,7 +93,11 @@ test('voluntarily ending a live run produces a verified retirement, not a fake c
   assert(!run.dead);
   const proof = trace.complete(run, true);
   assert.equal(proof.version, 3);
-  assert.deepEqual(verifyReplay(proof), { score: run.score, distance: distanceMeters(run), stage: run.stage + 1 });
+  assert.deepEqual(verifyReplay(proof), {
+    score: run.score,
+    distance: distanceMeters(run),
+    stage: run.stage + 1,
+  });
   assert.equal(verifyReplay({ ...proof, version: 2 }), null);
   assert.equal(verifyReplay({ ...proof, score: proof.score + 1 }), null);
 });

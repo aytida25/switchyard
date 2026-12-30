@@ -26,7 +26,12 @@ export function makeProfile(nickname, avatar, current, uuid = () => crypto.rando
   const control = [...name].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
   if (name.length < 2 || name.length > 20 || control)
     throw new Error('Use a name of 2–20 characters.');
-  return { ...current, playerId: current?.playerId ?? uuid(), nickname: name, avatar: avatarFor(avatar).id };
+  return {
+    ...current,
+    playerId: current?.playerId ?? uuid(),
+    nickname: name,
+    avatar: avatarFor(avatar).id,
+  };
 }
 
 export function storeProfile(profile, storage = globalThis.localStorage) {

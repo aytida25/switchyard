@@ -16,7 +16,11 @@ export function Shop({ garage, purchaseTrain, back, progress }) {
         <span>Available points</span>
         <strong>{formatPoints(garage.balance)}</strong>
       </div>
-      <p>{progress ? 'Finish normal runs to earn verified points. Trains are cosmetic.' : 'Finish normal runs to earn points. Trains are cosmetic and saved on this device.'}</p>
+      <p>
+        {progress
+          ? 'Finish normal runs to earn verified points. Trains are cosmetic.'
+          : 'Finish normal runs to earn points. Trains are cosmetic and saved on this device.'}
+      </p>
       {progress?.pending > 0 && <p role="status">{progress.pending} run(s) awaiting sync.</p>}
       <div className="fleet-list">
         {FLEET.map((train) => {
@@ -47,8 +51,11 @@ export function Shop({ garage, purchaseTrain, back, progress }) {
                 disabled={busy || equipped || (!owned && garage.balance < train.price)}
                 onClick={async () => {
                   setBusy(true);
-                  try { setMessage(await purchaseTrain(train.id)); }
-                  finally { setBusy(false); }
+                  try {
+                    setMessage(await purchaseTrain(train.id));
+                  } finally {
+                    setBusy(false);
+                  }
                 }}
               >
                 {equipped ? 'Equipped' : owned ? 'Equip' : formatPoints(train.price)}

@@ -44,7 +44,10 @@ export function useSwitchyard({ cloudGarage = false, initialGarage = null, onCom
       /* Camera controls remain usable when browser storage is unavailable. */
     }
   }
-  const updateGarage = useCallback((garage, best) => controller.current?.setGarage(garage, best), []);
+  const updateGarage = useCallback(
+    (garage, best) => controller.current?.setGarage(garage, best),
+    [],
+  );
   return {
     canvasRef,
     state,

@@ -1,6 +1,10 @@
 import { test, expect } from '@playwright/test';
 
-test('a guest run survives a failed upload and becomes ranked after naming', async ({ page, request, baseURL }) => {
+test('a guest run survives a failed upload and becomes ranked after naming', async ({
+  page,
+  request,
+  baseURL,
+}) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 390, height: 844 });
   // Serve the actual production build at its hosted origin without issuing any
@@ -31,7 +35,16 @@ test('a guest run survives a failed upload and becomes ranked after naming', asy
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (req.method() === 'GET') {
-      const scores = snapshot.profile.nickname && snapshot.bestDistance ? [{ nickname: snapshot.profile.nickname, avatar: snapshot.profile.avatar, distance_meters: snapshot.bestDistance }] : [];
+      const scores =
+        snapshot.profile.nickname && snapshot.bestDistance
+          ? [
+              {
+                nickname: snapshot.profile.nickname,
+                avatar: snapshot.profile.avatar,
+                distance_meters: snapshot.bestDistance,
+              },
+            ]
+          : [];
       return route.fulfill({ headers, json: { scores } });
     }
     const body = req.postDataJSON();
@@ -42,29 +55,45 @@ test('a guest run survives a failed upload and becomes ranked after naming', asy
     expect(body.playerId).toBe(playerId);
     expect(body.secret).toBe(token);
     if (body.action === 'run') {
-      if (missingNetwork) return route.fulfill({ status: 503, headers, json: { error: 'Offline fixture' } });
+      if (missingNetwork)
+        return route.fulfill({ status: 503, headers, json: { error: 'Offline fixture' } });
       if (!firstRuns.has(body.runId)) {
         firstRuns.add(body.runId);
-        snapshot = { ...snapshot, bestDistance: body.proof.distance, revision: snapshot.revision + 1 };
+        snapshot = {
+          ...snapshot,
+          bestDistance: body.proof.distance,
+          revision: snapshot.revision + 1,
+        };
       }
     }
     if (body.action === 'profile') {
-      snapshot = { ...snapshot, profile: { nickname: body.nickname, avatar: body.avatar }, rank: snapshot.bestDistance ? 1 : null, revision: snapshot.revision + 1 };
+      snapshot = {
+        ...snapshot,
+        profile: { nickname: body.nickname, avatar: body.avatar },
+        rank: snapshot.bestDistance ? 1 : null,
+        revision: snapshot.revision + 1,
+      };
     }
     return route.fulfill({ headers, json: snapshot });
   });
   await page.goto('https://aytida25.github.io/switchyard/');
   await expect(page.getByRole('button', { name: 'Edit profile' })).toContainText('Guest');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(page.getByText('Run queued · will sync automatically')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText('Run queued · will sync automatically')).toBeVisible({
+    timeout: 30000,
+  });
   // The hit is already persisted even if the player never reads the result.
-  const keys = await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('switchyard-run-v3:')));
+  const keys = await page.evaluate(() =>
+    Object.keys(localStorage).filter((key) => key.startsWith('switchyard-run-v3:')),
+  );
   expect(keys).toHaveLength(1);
   missingNetwork = false;
   await page.reload();
   await expect.poll(() => firstRuns.size, { timeout: 15000 }).toBe(1);
   await page.getByRole('button', { name: 'Leaderboard' }).click();
-  await expect(page.getByText('Guest results are saved privately.', { exact: false })).toBeVisible();
+  await expect(
+    page.getByText('Guest results are saved privately.', { exact: false }),
+  ).toBeVisible();
   await expect(page.getByText('No distance records yet. Be the first!')).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Edit profile' }).click();

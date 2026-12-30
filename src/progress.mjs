@@ -4,7 +4,9 @@ import { readGarage } from './shop.mjs';
 const PREFIX = 'switchyard-run-v3:';
 const cacheKey = (id) => 'switchyard-progress-v3:' + id;
 const token = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
+  Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('');
 
 export function getOrCreatePlayer(storage = globalThis.localStorage) {
   const old = readProfile(storage);
@@ -32,7 +34,12 @@ export function cachedProgress(playerId, storage = globalThis.localStorage) {
   }
 }
 
-export function createProgressStore({ storage = globalThis.localStorage, player, request, changed }) {
+export function createProgressStore({
+  storage = globalThis.localStorage,
+  player,
+  request,
+  changed,
+}) {
   const memory = new Map();
   let snapshot = cachedProgress(player.playerId, storage);
   let active = null;
@@ -69,7 +76,8 @@ export function createProgressStore({ storage = globalThis.localStorage, player,
     });
   }
   function accept(value) {
-    if (!value?.garage || !Number.isSafeInteger(value.revision)) throw new Error('Invalid progress response');
+    if (!value?.garage || !Number.isSafeInteger(value.revision))
+      throw new Error('Invalid progress response');
     // A slower response from another tab or request cannot roll back the cache.
     if (!snapshot || value.revision >= snapshot.revision) {
       snapshot = value;
@@ -127,11 +135,23 @@ export function createProgressStore({ storage = globalThis.localStorage, player,
         accept(await call('profile', { nickname: requested.nickname, avatar: requested.avatar }));
         if (profile === requested) {
           profile = { ...profile, pendingSync: false };
-          try { storeProfile(profile, storage); } catch { /* session only */ }
+          try {
+            storeProfile(profile, storage);
+          } catch {
+            /* session only */
+          }
         }
-      } else if (snapshot.profile && (snapshot.profile.nickname !== profile.nickname || snapshot.profile.avatar !== profile.avatar)) {
+      } else if (
+        snapshot.profile &&
+        (snapshot.profile.nickname !== profile.nickname ||
+          snapshot.profile.avatar !== profile.avatar)
+      ) {
         profile = { ...profile, ...snapshot.profile, pendingSync: false };
-        try { storeProfile(profile, storage); } catch { /* session only */ }
+        try {
+          storeProfile(profile, storage);
+        } catch {
+          /* session only */
+        }
       }
       for (const row of queue()) {
         try {
@@ -148,7 +168,8 @@ export function createProgressStore({ storage = globalThis.localStorage, player,
         }
       }
       lastError = '';
-      if (memory.size) lastError = 'Device storage unavailable. Keep this page open until the run syncs.';
+      if (memory.size)
+        lastError = 'Device storage unavailable. Keep this page open until the run syncs.';
     } catch (error) {
       online = false;
       lastError = error.message || 'Progress service unavailable.';
@@ -166,7 +187,9 @@ export function createProgressStore({ storage = globalThis.localStorage, player,
         rerun = false;
         await perform();
       } while (rerun);
-    })().finally(() => { active = null; });
+    })().finally(() => {
+      active = null;
+    });
     return active;
   }
   async function purchase(trainId) {
@@ -180,5 +203,12 @@ export function createProgressStore({ storage = globalThis.localStorage, player,
       return error.message || 'Purchase unavailable. Try again.';
     }
   }
-  return { enqueue, sync, purchase, setProfile, snapshot: () => snapshot, pending: () => queue().length };
+  return {
+    enqueue,
+    sync,
+    purchase,
+    setProfile,
+    snapshot: () => snapshot,
+    pending: () => queue().length,
+  };
 }

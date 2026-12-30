@@ -287,7 +287,12 @@ function StartMenu({
           <i>.</i>
         </h1>
         {shop ? (
-          <Shop garage={state.garage} purchaseTrain={purchaseTrain} back={() => setShop(false)} progress={progress} />
+          <Shop
+            garage={state.garage}
+            purchaseTrain={purchaseTrain}
+            back={() => setShop(false)}
+            progress={progress}
+          />
         ) : showProfile ? (
           <ProfileEditor
             profile={profile}
@@ -382,8 +387,12 @@ function StartMenu({
               </p>
             )}
             <ProfileButton profile={profile} onClick={() => setShowProfile(true)} />
-            {progress?.pending > 0 && <p className="score-status">{progress.pending} run(s) awaiting sync</p>}
-            {progress?.lastError && !progress?.online && <p className="score-status">Playing offline · progress sync pending</p>}
+            {progress?.pending > 0 && (
+              <p className="score-status">{progress.pending} run(s) awaiting sync</p>
+            )}
+            {progress?.lastError && !progress?.online && (
+              <p className="score-status">Playing offline · progress sync pending</p>
+            )}
             <button className="garage-link" onClick={() => setShop(true)} aria-label="Train shop">
               <span
                 className="garage-color"
@@ -460,7 +469,9 @@ function PauseMenu({ resume, menu, state, toggleSound, toggleMusic, profile, set
             <button className="secondary" onClick={menu}>
               Main menu
             </button>
-            {!state.invincible && <p className="run-detail">Ends this run and saves eligible distance and points.</p>}
+            {!state.invincible && (
+              <p className="run-detail">Ends this run and saves eligible distance and points.</p>
+            )}
           </>
         )}
       </div>
@@ -519,11 +530,14 @@ export default function App() {
         })
       : null,
   );
-  const onCompleted = React.useCallback((proof) => {
-    const id = progressStore?.enqueue(proof);
-    void progressStore?.sync();
-    return id;
-  }, [progressStore]);
+  const onCompleted = React.useCallback(
+    (proof) => {
+      const id = progressStore?.enqueue(proof);
+      void progressStore?.sync();
+      return id;
+    },
+    [progressStore],
+  );
   const {
     canvasRef,
     state,
@@ -553,7 +567,9 @@ export default function App() {
   };
   React.useEffect(() => {
     if (!progressStore) return;
-    const sync = () => { void progressStore.sync(); };
+    const sync = () => {
+      void progressStore.sync();
+    };
     sync();
     const timer = setInterval(sync, 15000);
     window.addEventListener('online', sync);
@@ -565,7 +581,8 @@ export default function App() {
     };
   }, [progressStore]);
   React.useEffect(() => {
-    if (progress?.snapshot?.garage) updateGarage(progress.snapshot.garage, progress.snapshot.bestDistance);
+    if (progress?.snapshot?.garage)
+      updateGarage(progress.snapshot.garage, progress.snapshot.bestDistance);
   }, [progress?.snapshot?.garage, progress?.snapshot?.bestDistance, updateGarage]);
   const [controls, setControlChoice] = React.useState(readControls);
   const swipe = React.useRef(null);

@@ -23,7 +23,8 @@ export function createReplayRecorder(seed, invincible) {
       events.push(delta);
     },
     complete(run, retired = false) {
-      if (!eligible || (!run.dead && !retired) || run.invincible || distanceMeters(run) <= 0) return null;
+      if (!eligible || (!run.dead && !retired) || run.invincible || distanceMeters(run) <= 0)
+        return null;
       return {
         version: retired && !run.dead ? 3 : REPLAY_VERSION,
         seed,

@@ -33,16 +33,3 @@ jobs:
           for migration in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$migration"; done
           psql -v ON_ERROR_STOP=1 -f supabase/phase1-progress.sql
           psql -v ON_ERROR_STOP=1 -f supabase/phase1-progress-test.sql
-  format-preview:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - name: Exact formatter patch
-        run: |
-          npm run format
-          git diff --no-ext-diff
