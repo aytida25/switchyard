@@ -119,9 +119,10 @@ export function crossing(part, time) {
   const position = 3.75 * Math.cos(phase * Math.PI * 2);
   return { phase, position, blocked: Math.abs(position) <= 1.9 };
 }
-export function createRun(seed = 1) {
+export function createRun(seed = 1, { invincible = false } = {}) {
   return {
     seed: seed >>> 0,
+    invincible,
     d: START,
     time: 0,
     speed: START_SPEED,
@@ -227,8 +228,9 @@ function advance(s, delta) {
   s.time = oldTime + delta;
   // Check the same engine and wagon positions rendered on the railway.
   // Small distance substeps prevent high-speed tunnelling through a train.
+  // Ghost runs deliberately phase through trains without ending the run.
   const index = Math.floor(s.d / LENGTH);
-  for (let i = Math.max(0, index - 1); i <= index + 1; i++) {
+  for (let i = Math.max(0, index - 1); !s.invincible && i <= index + 1; i++) {
     const p = section(s.seed, i),
       t = opponent(s, p);
     if (!t || Math.abs(t.d - s.d) > 14) continue;
@@ -260,7 +262,7 @@ function advance(s, delta) {
       const chosen = s.locks[i] ?? s.selection,
         arrival = oldTime + (check - prior) / s.speed;
       const timed = p.risk === chosen;
-      if (p.hazard === chosen || (timed && crossing(p, arrival).blocked)) {
+      if (!s.invincible && (p.hazard === chosen || (timed && crossing(p, arrival).blocked))) {
         s.d = check - 0.02;
         s.time = arrival;
         crash(s, timed ? 'Crossing train' : 'Oncoming train', i);

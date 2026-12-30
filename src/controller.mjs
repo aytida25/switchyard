@@ -28,8 +28,13 @@ const write = (key, value) => {
   }
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b));
+const CHEAT_CODES = new Map([
+  ['GHOSTTRAIN', true],
+  ['NORMAL', false],
+]);
 export const initialSnapshot = {
   mode: 'ready',
+  invincible: false,
   score: 0,
   best: 0,
   stage: 1,
@@ -94,6 +99,7 @@ export function createGameController(
     const p = pace(run.speed);
     onChange({
       mode,
+      invincible: run.invincible,
       score: run.score,
       best,
       stage: run.stage + 1,
@@ -128,7 +134,7 @@ export function createGameController(
   function start() {
     finishRecord();
     audio.unlock();
-    run = createRun(nextSeed++);
+    run = createRun(nextSeed++, { invincible: run.invincible });
     renderer.reset();
     crashStarted = 0;
     record = false;
@@ -142,12 +148,23 @@ export function createGameController(
   }
   function menu() {
     finishRecord();
-    run = createRun(nextSeed);
+    run = createRun(nextSeed, { invincible: run.invincible });
     renderer.reset();
     crashStarted = 0;
+    record = false;
     feedback = '';
     toastUntil = 0;
     show('ready');
+  }
+  function enterCheat(code) {
+    if (mode !== 'ready') return 'Cheat codes can only be entered on the main menu.';
+    const value = CHEAT_CODES.get(String(code).trim().toUpperCase());
+    if (value === undefined) return 'Invalid cheat code.';
+    run.invincible = value;
+    publish();
+    return value
+      ? 'Invincible mode enabled. Personal bests are disabled.'
+      : 'Normal mode restored.';
   }
   function action() {
     audio.unlock();
@@ -193,7 +210,9 @@ export function createGameController(
       if (e.type === 'switch') cue('switch');
       if (e.type === 'clear') {
         burst(e.timed ? 20 : 10, e.bonus ? 'cargo' : 'clear');
-        const result = recordUpdate(best, record, run.score);
+        const result = run.invincible
+          ? { broke: false, celebrate: false }
+          : recordUpdate(best, record, run.score);
         if (result.broke) {
           best = result.best;
           write('switchyard-rail-best', best);
@@ -313,6 +332,7 @@ export function createGameController(
   }
   function keydown(e) {
     if (e.repeat) return;
+    if (e.target?.closest?.('input, textarea, select, [contenteditable], .menu-cheats')) return;
     // Let focused buttons handle their native activation without a second game action.
     if (e.target?.closest?.('button') && (e.code === 'Space' || e.code === 'Enter')) return;
     if (['Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
@@ -346,6 +366,7 @@ export function createGameController(
     pause,
     toggleSound,
     toggleMusic,
+    enterCheat,
     dispose() {
       if (disposed) return;
       disposed = true;

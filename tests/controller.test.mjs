@@ -89,6 +89,7 @@ function setup(t, { savedBest = '0', hidden = false } = {}) {
     document,
     audioModes,
     snapshots,
+    storage,
     listeners,
     frames,
     dispose,
@@ -193,4 +194,34 @@ test('controller cleanup removes listeners, animation frames, and owned resource
   assert.equal(game.listeners.size, 0);
   assert.equal(game.frames.size, 0);
   assert.deepEqual(game.disposalCounts, { renderer: 1, audio: 1 });
+});
+
+test('ghost cheat is menu-only and never saves a record or triggers a celebration', (t) => {
+  const game = setup(t, { savedBest: '1' });
+  assert.equal(game.state.invincible, false);
+  assert.equal(game.controller.enterCheat('wrong'), 'Invalid cheat code.');
+  assert.equal(game.state.invincible, false);
+  assert.match(game.controller.enterCheat(' ghosttrain '), /enabled/);
+  assert.equal(game.state.invincible, true);
+  game.controller.start();
+  assert.match(game.controller.enterCheat('NORMAL'), /main menu/);
+  assert.equal(game.state.invincible, true);
+  // Keep the default unsafe left branch and exceed the stored best.
+  for (let frame = 0; frame < 600 && game.state.score <= 1; frame++) game.tick(50);
+  assert.equal(game.state.mode, 'running');
+  assert(game.state.score > 1);
+  assert.equal(game.state.best, 1);
+  assert.equal(game.storage.get('switchyard-rail-best'), '1');
+  assert.equal(game.state.record, false);
+  assert.equal(game.state.celebration, false);
+  game.controller.pause();
+  assert.equal(game.state.mode, 'paused');
+  game.controller.menu();
+  assert.equal(game.state.invincible, true);
+  assert.match(game.controller.enterCheat('NORMAL'), /restored/);
+  assert.equal(game.state.invincible, false);
+  game.controller.start();
+  for (let frame = 0; frame < 200 && game.state.mode === 'running'; frame++) game.tick(50);
+  assert.equal(game.state.mode, 'crashing');
+  assert.equal(game.state.best, 1);
 });

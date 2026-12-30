@@ -54,5 +54,6 @@ export function useSwitchyard() {
     pause: () => controller.current?.pause(),
     toggleSound: () => controller.current?.toggleSound(),
     toggleMusic: () => controller.current?.toggleMusic(),
+    enterCheat: (code) => controller.current?.enterCheat(code),
   };
 }
