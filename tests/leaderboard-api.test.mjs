@@ -44,6 +44,9 @@ test('leaderboard endpoint validates keys and replays before writing scores', as
   const list = await handle(request('GET', 'public-test'));
   assert.deepEqual(await list.json(), { scores: [] });
   assert.equal(calls[0].options.headers.apikey, 'private-test');
+  const ranked = await handle(new Request(endpoint + '?metric=distance', { headers: { apikey: 'public-test' } }));
+  assert.equal(ranked.status, 200);
+  assert.match(calls.pop().url, /switchyard_distance_rankings.*order=distance_meters.desc/);
 
   const run = createRun(1);
   const trace = createReplayRecorder(1, false);
@@ -74,7 +77,8 @@ test('leaderboard endpoint validates keys and replays before writing scores', as
   assert.equal(calls.length, 2);
   assert.equal(JSON.parse(calls[1].options.body).p_score, proof.score);
   assert.equal(JSON.parse(calls[1].options.body).p_avatar, 'fox');
-  assert(calls[1].url.endsWith('/record_switchyard_score_v2'));
+  assert(calls[1].url.endsWith('/record_switchyard_run'));
+  assert.equal(JSON.parse(calls[1].options.body).p_distance_meters, proof.distance);
   const edit = { playerId: payload.playerId, nickname: 'New name', avatar: 'robot' };
   assert.equal(
     (await handle(request('PATCH', 'public-test', { ...edit, avatar: 'not-an-avatar' }))).status,

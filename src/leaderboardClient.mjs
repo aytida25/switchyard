@@ -25,9 +25,9 @@ export function syncProfile(profile) {
   return request;
 }
 
-async function callLeaderboard(method, body) {
+async function callLeaderboard(method, body, query = '') {
   if (!leaderboardConfigured) throw new Error('Online leaderboard is not configured yet.');
-  const response = await fetch(url + '/functions/v1/leaderboard', {
+  const response = await fetch(url + '/functions/v1/leaderboard' + query, {
     method,
     headers: { apikey: key, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
@@ -39,7 +39,7 @@ async function callLeaderboard(method, body) {
 }
 
 export async function getLeaderboard() {
-  const result = await callLeaderboard('GET');
+  const result = await callLeaderboard('GET', undefined, '?metric=distance');
   return result.scores;
 }
 

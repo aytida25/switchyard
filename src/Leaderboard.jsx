@@ -1,6 +1,6 @@
 import React from 'react';
 import { getLeaderboard, leaderboardConfigured, submitScore } from './leaderboardClient.mjs';
-import { formatKm } from './profile.mjs';
+import { formatDistance } from './shop.mjs';
 import { Avatar } from './Profile.jsx';
 
 export function Leaderboard({ back }) {
@@ -51,7 +51,7 @@ export function Leaderboard({ back }) {
           ) : scores === null ? (
             <p>Loading scores…</p>
           ) : scores.length === 0 ? (
-            <p>No scores yet. Be the first!</p>
+            <p>No distance records yet. Be the first!</p>
           ) : (
             <table>
               <caption className="leaderboard-caption">Top 10 players</caption>
@@ -59,7 +59,7 @@ export function Leaderboard({ back }) {
                 <tr>
                   <th scope="col">Rank</th>
                   <th scope="col">Player</th>
-                  <th scope="col">Score</th>
+                  <th scope="col">Distance</th>
                 </tr>
               </thead>
               <tbody>
@@ -72,7 +72,7 @@ export function Leaderboard({ back }) {
                         <span>{entry.nickname}</span>
                       </div>
                     </td>
-                    <td>{formatKm(entry.score)}</td>
+                    <td>{formatDistance(entry.distance_meters)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -103,7 +103,7 @@ export function ScoreSubmission({ state, profile }) {
     };
   }, [profile, proof, state.invincible, attempt]);
   if (state.invincible) return <p className="score-status">Practice run · not ranked</p>;
-  if (!leaderboardConfigured || state.score <= 0) return null;
+  if (!leaderboardConfigured || state.distance <= 0) return null;
   if (!profile)
     return <p className="score-status">Create your player profile to join the leaderboard.</p>;
   if (!proof) return <p className="score-status">This run is not eligible for online ranking.</p>;
@@ -121,7 +121,7 @@ export function ScoreSubmission({ state, profile }) {
     );
   return (
     <p className="score-status" role="status">
-      {status === 'saved' ? 'Leaderboard score submitted' : 'Verifying score…'}
+      {status === 'saved' ? 'Leaderboard distance submitted' : 'Verifying run…'}
     </p>
   );
 }

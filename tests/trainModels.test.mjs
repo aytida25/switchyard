@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createTrainModel, animateTrainModel, TRAFFIC_MODELS } from '../src/trainModels.mjs';
 
 test('all fleet meshes fit the existing loading gauge and consist spacing', () => {
-  for (const kind of ['golden', 'ironhaul', 'silverline', 'express', 'ember']) {
+  for (const kind of ['golden', 'ironhaul', 'silverline', 'express', 'ember', 'bramble']) {
     for (const car of [false, true]) {
       const train = createTrainModel(kind, { car });
       // Smoke is intentionally outside the solid loading gauge; exclude it.
@@ -17,7 +17,7 @@ test('all fleet meshes fit the existing loading gauge and consist spacing', () =
       assert.ok(bounds.min.y >= 0, kind + ' below rail ' + bounds.min.y);
       assert.equal(
         train.children.filter((x) => x.name === 'axle').length,
-        kind === 'ember' && !car ? 3 : 2,
+        ['ember', 'bramble'].includes(kind) && !car ? 3 : 2,
       );
     }
   }

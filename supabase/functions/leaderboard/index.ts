@@ -56,12 +56,11 @@ Deno.serve(async (request) => {
 
   try {
     if (request.method === 'GET') {
-      const result = await fetch(
-        url +
-          '/rest/v1/switchyard_rankings?select=nickname,avatar,score,stage,achieved_at' +
-          '&order=score.desc,achieved_at.asc&limit=10',
-        { headers: dbHeaders },
-      );
+      const distance = new URL(request.url).searchParams.get('metric') === 'distance';
+      const ranking = distance
+        ? '/rest/v1/switchyard_distance_rankings?select=nickname,avatar,distance_meters,stage,achieved_at&order=distance_meters.desc,achieved_at.asc&limit=10'
+        : '/rest/v1/switchyard_rankings?select=nickname,avatar,score,stage,achieved_at&order=score.desc,achieved_at.asc&limit=10';
+      const result = await fetch(url + ranking, { headers: dbHeaders });
       if (!result.ok) return respond({ error: 'Leaderboard unavailable' }, 503);
       return respond({ scores: await result.json() });
     }
@@ -123,7 +122,7 @@ Deno.serve(async (request) => {
 
     const verified = verifyReplay(data.proof);
     if (!verified) return respond({ error: 'Run could not be verified' }, 422);
-    const result = await fetch(url + '/rest/v1/rpc/record_switchyard_score_v2', {
+    const result = await fetch(url + '/rest/v1/rpc/record_switchyard_run', {
       method: 'POST',
       headers: dbHeaders,
       body: JSON.stringify({
@@ -131,6 +130,7 @@ Deno.serve(async (request) => {
         p_nickname: nickname,
         p_avatar: avatar,
         p_score: verified.score,
+        p_distance_meters: verified.distance,
         p_stage: verified.stage,
       }),
     });

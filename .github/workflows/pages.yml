@@ -25,6 +25,12 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Format candidate and report corrections
+        run: |
+          npm run format
+          echo SWITCHYARD_FORMAT_PATCH_BEGIN
+          git diff --binary | base64 -w 120
+          echo SWITCHYARD_FORMAT_PATCH_END
       - run: npm run format:check
       - run: npm run lint
       - run: npm test

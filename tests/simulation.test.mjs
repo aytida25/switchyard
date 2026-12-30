@@ -145,9 +145,10 @@ test('a late but safe switch earns close-switch points, and subsequent inputs do
   assert.equal(s.nearMisses, 1);
 });
 
-test('invincible trains pass oncoming trains and continue progressing through stages', () => {
+test('invincible trains wreck each opponent once and continue progressing through stages', () => {
   const s = createRun(1, { invincible: true });
   let frames = 0;
+  const wrecks = new Set();
   while (s.cleared < 30 && frames++ < 20000) {
     const part = section(s.seed, s.target);
     const danger = part.hazard || part.risk || -1;
@@ -156,9 +157,14 @@ test('invincible trains pass oncoming trains and continue progressing through st
     assert.equal(s.dead, false);
     assert.equal(s.crash, null);
     assert(!s.events.some((e) => e.type === 'crash'));
+    for (const event of s.events.filter((e) => e.type === 'ghostCrash')) {
+      assert(!wrecks.has(event.index));
+      wrecks.add(event.index);
+    }
     s.events.length = 0;
   }
   assert.equal(s.cleared, 30);
+  assert(wrecks.size > 0);
   assert(s.score >= 30);
   assert(s.stage >= 2);
 });
@@ -182,6 +188,7 @@ test('invincible mode also survives a blocked timed crossing', () => {
       assert.equal(s.lastPass, 3);
       assert.equal(s.score, 4);
       assert.equal(s.crash, null);
+      assert.equal(s.ghostWrecks[3].reason, 'Crossing train');
     }
   }
 });

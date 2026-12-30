@@ -33,6 +33,3 @@ export function storeProfile(profile, storage = globalThis.localStorage) {
   storage.setItem(profileKey, JSON.stringify(profile));
   return profile;
 }
-
-// Existing points and bonuses are retained: one point represents 0.1 scored km.
-export const formatKm = (score) => (Math.max(0, Number(score) || 0) / 10).toFixed(1) + ' km';

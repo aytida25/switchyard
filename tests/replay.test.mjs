@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { choose, createRun, section, step } from '../src/simulation.mjs';
+import { choose, createRun, section, step, distanceMeters } from '../src/simulation.mjs';
 import { createReplayRecorder, verifyReplay } from '../src/replay.mjs';
 import { celebrationStep } from '../src/record.mjs';
 
@@ -35,7 +35,9 @@ function completedRun() {
 
 test('server recomputes a completed ordinary run, including slow motion', () => {
   const { run, proof } = completedRun();
-  assert.deepEqual(verifyReplay(proof), { score: run.score, stage: run.stage + 1 });
+  assert.deepEqual(verifyReplay(proof), { score: run.score, stage: run.stage + 1, distance: distanceMeters(run) });
+  assert.equal(verifyReplay({ ...proof, distance: proof.distance + 1 }), null);
+  assert.deepEqual(verifyReplay({ ...proof, version: 1, distance: undefined }), verifyReplay(proof));
   assert.equal(verifyReplay({ ...proof, score: proof.score + 100 }), null);
   assert.equal(verifyReplay({ ...proof, events: proof.events.slice(0, -1) }), null);
   assert.equal(verifyReplay({ ...proof, events: [...proof.events, 0] }), null);
@@ -55,4 +57,18 @@ test('server uses the exact same replay and movement rules as the browser', asyn
     const server = await readFile(new URL(serverPath, import.meta.url));
     assert.deepEqual(server, client, path);
   }
+});
+
+test('a collision without clearing a junction still records verified distance and no points', () => {
+  const run = createRun(1);
+  const trace = createReplayRecorder(run.seed, false);
+  for (let i = 0; i < 1000 && !run.dead; i++) {
+    trace.add(0.05);
+    step(run, 0.05);
+  }
+  assert(run.dead);
+  assert.equal(run.score, 0);
+  const proof = trace.complete(run);
+  assert(proof.distance > 0);
+  assert.deepEqual(verifyReplay(proof), { score: 0, stage: 1, distance: proof.distance });
 });

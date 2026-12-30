@@ -1613,3 +1613,92 @@ canvas {
     width: 24px;
   }
 }
+
+/* Translucent, rounded glass surfaces inspired by modern mobile interfaces. */
+.menu-panel, .dialog {
+  --line: rgb(255 255 255 / 22%);
+  --surface: rgb(255 255 255 / 9%);
+  background: linear-gradient(145deg, rgb(40 52 68 / 56%), rgb(11 19 31 / 69%));
+  backdrop-filter: blur(26px) saturate(155%);
+  -webkit-backdrop-filter: blur(26px) saturate(155%);
+  border: 1px solid rgb(255 255 255 / 32%);
+  border-radius: 34px;
+  box-shadow: 0 22px 70px rgb(0 0 0 / 28%), inset 0 1px 0 rgb(255 255 255 / 32%), inset 0 -1px 0 rgb(255 255 255 / 8%);
+}
+.menu-panel::before, .dialog::before { display: none; }
+.menu-panel { gap: 12px 14px; padding: 27px; }
+.menu-vignette {
+  background: linear-gradient(90deg, rgb(9 16 27 / 39%), transparent 76%),
+    linear-gradient(0deg, rgb(8 12 21 / 25%), transparent 56%);
+}
+.menu-play, .primary {
+  color: #13242e;
+  border-radius: 20px;
+  border-color: rgb(255 255 255 / 68%);
+  background: linear-gradient(150deg, #f8fbff, #c7e0ef 55%, #c6dbf5);
+  box-shadow: inset 0 1px 2px #fff, 0 6px 16px rgb(0 0 0 / 13%);
+}
+.menu-help-button, .menu-back, .secondary, .profile-button, .sound-setting,
+.control-options button, .avatar-option, .garage-link, .fleet-item {
+  border: 1px solid rgb(255 255 255 / 20%);
+  background: linear-gradient(145deg, rgb(255 255 255 / 13%), rgb(255 255 255 / 4%));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 13%);
+  border-radius: 17px;
+}
+.garage-link {
+  color: var(--text); display: flex; width: 100%; min-width: 0; gap: 10px;
+  align-items: center; text-align: left; padding: 9px 11px;
+}
+.garage-link span:nth-child(2) { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.garage-link small { color: #c4d3df; font-size: 11px; }
+.garage-link strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.garage-link b { font-size: 13px; color: #dcffdf; white-space: nowrap; }
+.garage-color { display: grid; place-items: center; width: 39px; height: 39px; border-radius: 13px; flex: 0 0 auto; color: var(--train-color); background: rgb(0 0 0 / 20%); }
+.shop-panel { text-align: left; gap: 10px; }
+.wallet { display: flex; align-items: center; justify-content: space-between; padding: 11px 12px; border-radius: 16px; background: rgb(14 25 38 / 35%); }
+.wallet span { font-size: 12px; color: #d2e0ea; }
+.wallet strong { color: #d7ffdf; font-size: 20px; }
+.shop-panel p { font-size: 12px; line-height: 1.4; }
+.fleet-list { display: grid; gap: 7px; }
+.fleet-item { display: flex; align-items: center; gap: 9px; padding: 8px; min-height: 58px; }
+.fleet-identity { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.fleet-identity strong { font-size: 13px; }
+.fleet-identity small { color: #d2dce7; font-size: 10px; line-height: 1.2; }
+.fleet-item button {
+  flex: 0 0 auto; min-width: 64px; border: 1px solid rgb(255 255 255 / 28%); color: #f5faff;
+  border-radius: 13px; padding: 8px; background: rgb(255 255 255 / 12%); font-size: 11px; font-weight: 650;
+}
+.fleet-item button:disabled { opacity: 0.65; }
+.train-chip { position: relative; width: 52px; height: 35px; flex: 0 0 auto; border-radius: 9px; background: rgb(0 0 0 / 19%); }
+.train-chip i { position: absolute; inset: 10px 6px 8px; background: var(--train-color); border-radius: 4px 6px 3px 3px; }
+.train-chip b { position: absolute; width: 13px; height: 9px; top: 7px; right: 8px; background: #d9edf2; border: 2px solid var(--train-color); border-radius: 3px; }
+.train-chip em { position: absolute; width: 9px; height: 9px; bottom: 4px; left: 10px; background: #273744; border: 2px solid #9eabb8; border-radius: 50%; box-shadow: 22px 0 0 -2px #273744,22px 0 0 #9eabb8; }
+.train-chip.steam i { border-radius: 12px 3px 3px 7px; inset: 13px 6px 8px; }
+.train-chip.steam::before { content: ''; position: absolute; left: 13px; top: 6px; width: 7px; height: 12px; background: var(--train-color); border-radius: 2px; }
+.shop-message, .wallet-earned { color: #d7ffdf; }
+.wallet-earned { font-size: 13px; margin: 8px 0 15px; }
+.cheat-notice { border-radius: 12px; padding: 8px 10px; background: rgb(10 10 24 / 30%); font-size: 12px; line-height: 1.4; }
+#game[data-invincible='yes'] { --accent: #ff95c9; --accent-strong: #fc739b; --muted: #eed0e2; }
+#game[data-invincible='yes'] .menu-panel, #game[data-invincible='yes'] .dialog {
+  background: linear-gradient(135deg, rgb(81 20 61 / 65%), rgb(28 9 31 / 73%));
+}
+#game[data-invincible='yes'] .moment { color: #ffb5cf; }
+.hud .stats { position: relative; }
+.wreck-counter { color: #ff9dc1; font-size: 9px; grid-column: 1 / -1; text-align: center; white-space: nowrap; }
+@media (max-width: 650px) {
+  .menu-panel { padding: 22px; gap: 10px; }
+  .fleet-item { gap: 7px; }
+  .fleet-item button { padding: 7px; min-width: 59px; }
+}
+@media (max-height: 550px) {
+  .menu-panel { padding: 14px 20px; gap: 7px 10px; }
+  .garage-link { padding: 5px 10px; }
+  .garage-color { width: 31px; height: 31px; }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .menu-panel, .dialog { background: rgb(18 26 39 / 93%); }
+}
+
+.hud .run-points strong { font-size: 12px; color: #c6f4d9; }
+.hud .run-points span { font-size: 9px; }
+.wallet-earned { padding: 9px 12px; border-radius: 13px; background: rgb(150 240 185 / 8%); }

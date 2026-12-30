@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeProfile, readProfile, storeProfile, formatKm } from '../src/profile.mjs';
+import { makeProfile, readProfile, storeProfile } from '../src/profile.mjs';
 import { readControls, saveControls, swipeDirection } from '../src/controls.mjs';
 
 test('profile edits preserve identity and migrate old profile avatars', () => {
@@ -18,7 +18,6 @@ test('profile edits preserve identity and migrate old profile avatars', () => {
   storeProfile(next, storage);
   assert.deepEqual(readProfile(storage), next);
   assert.throws(() => makeProfile('x', 'fox', current));
-  assert.equal(formatKm(17), '1.7 km');
 });
 
 test('control preference and directed swipes ignore taps and vertical motions', () => {

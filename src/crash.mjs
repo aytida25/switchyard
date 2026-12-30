@@ -236,3 +236,19 @@ export function crashSoundPlan(speed = 5.8, reason = 'Oncoming train') {
   }
   return events;
 }
+
+// Ghost wrecks are cosmetic: the opposing train comes to rest off the track.
+// The player continues along the original simulation route.
+export function ghostWreckPose(age, direction = 1, car = 0, reduced = false) {
+  const t = smooth(age / 1.25);
+  const sign = direction < 0 ? -1 : 1;
+  const force = reduced ? 0.7 : 1;
+  return {
+    x: sign * t * (2.4 + car * 0.3),
+    y: t * (0.18 + car * 0.03) + Math.sin(t * Math.PI) * 0.9 * force,
+    z: t * (0.55 + car * 0.3),
+    yaw: sign * t * (0.7 + car * 0.2),
+    roll: sign * t * (0.92 + car * 0.13) * force,
+    pitch: -t * 0.17,
+  };
+}
