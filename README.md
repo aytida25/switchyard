@@ -52,7 +52,7 @@ The Switchyard GitHub Pages deployment uses the managed Supabase project by
 default. Other deployments can configure their own Supabase project. Local play
 and local personal bests still work without a backend. Players create a profile with a public name and avatar; each device competes under a random private ID, without a login. Profile changes pending a backend upgrade or network recovery are saved locally and retried when the game opens.
 
-1. Apply the migrations in `supabase/migrations/` to a dedicated Supabase project. The profile schema update in `supabase/drafts/profile_leaderboard.sql` should be applied before deploying the updated Edge Function.
+1. Apply the migrations in `supabase/migrations/` to a dedicated Supabase project. Apply the player profiles migration before deploying the updated Edge Function.
 2. Deploy `supabase/functions/leaderboard` with both files in
    `supabase/functions/_shared`. The function is publicly callable (JWT
    verification off); it checks the full deterministic replay before writing a

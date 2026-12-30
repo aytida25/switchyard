@@ -1,5 +1,4 @@
 -- New device-scoped profiles; score history and ranking remain unchanged.
--- Draft only: generate a migration and test in a database before deployment.
 create table if not exists public.switchyard_profiles (
   player_id uuid primary key,
   nickname text not null check (char_length(nickname) between 2 and 20),
