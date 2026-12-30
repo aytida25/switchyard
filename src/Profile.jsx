@@ -1,6 +1,6 @@
 import React from 'react';
 import { AVATARS, avatarFor, makeProfile, storeProfile } from './profile.mjs';
-import { syncProfile, leaderboardConfigured } from './leaderboardClient.mjs';
+import { leaderboardConfigured } from './leaderboardClient.mjs';
 
 export function Avatar({ id, size = 'normal' }) {
   const avatar = avatarFor(id);
@@ -21,7 +21,7 @@ export function ProfileButton({ profile, onClick }) {
       <Avatar id={profile?.avatar} />
       <span className="profile-identity">
         <small>{profile?.pendingSync ? 'PROFILE · SYNC PENDING' : 'PLAYER PROFILE'}</small>
-        <strong>{profile?.nickname ?? 'Choose your name'}</strong>
+        <strong>{profile?.nickname || 'Guest · choose a name'}</strong>
       </span>
       <span className="profile-edit" aria-hidden="true">
         ✎
@@ -36,26 +36,16 @@ export function ProfileEditor({ profile, onSave, back }) {
   const [message, setMessage] = React.useState('');
   const [saving, setSaving] = React.useState(false);
 
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault();
     if (saving) return;
     setSaving(true);
     setMessage('');
     try {
       const updated = makeProfile(name, avatar, profile);
-      // Keep the device identity usable offline and during backend upgrades.
+      // Save the edit immediately; the progress service retries it in the background.
       const saved = { ...updated, pendingSync: leaderboardConfigured };
       storeProfile(saved);
-      if (leaderboardConfigured) {
-        try {
-          await syncProfile(saved);
-          saved.pendingSync = false;
-          storeProfile(saved);
-        } catch {
-          // The existing leaderboard can still accept normal score submissions.
-          // Retry the profile sync when the game next opens.
-        }
-      }
       onSave(saved);
     } catch (error) {
       setMessage(error.message || 'Could not save your profile. Try again.');

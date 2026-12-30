@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -32,8 +32,14 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - name: Browser tests
+        run: |
+          if command -v google-chrome >/dev/null; then
+            SWITCHYARD_BROWSER=chrome npm run test:browser
+          else
+            npx playwright install --with-deps chromium
+            npm run test:browser
+          fi
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

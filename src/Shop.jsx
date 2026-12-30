@@ -1,8 +1,9 @@
 import React from 'react';
 import { FLEET, formatPoints } from './shop.mjs';
 
-export function Shop({ garage, purchaseTrain, back }) {
+export function Shop({ garage, purchaseTrain, back, progress }) {
   const [message, setMessage] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
   return (
     <section className="menu-help shop-panel" aria-label="Train shop">
       <div className="panel-heading">
@@ -15,7 +16,12 @@ export function Shop({ garage, purchaseTrain, back }) {
         <span>Available points</span>
         <strong>{formatPoints(garage.balance)}</strong>
       </div>
-      <p>Finish normal runs to earn points. Trains are cosmetic and saved on this device.</p>
+      <p>
+        {progress
+          ? 'Finish normal runs to earn verified points. Trains are cosmetic.'
+          : 'Finish normal runs to earn points. Trains are cosmetic and saved on this device.'}
+      </p>
+      {progress?.pending > 0 && <p role="status">{progress.pending} run(s) awaiting sync.</p>}
       <div className="fleet-list">
         {FLEET.map((train) => {
           const owned = garage.owned.includes(train.id);
@@ -42,8 +48,15 @@ export function Shop({ garage, purchaseTrain, back }) {
                       ? 'Equip ' + train.name
                       : 'Buy ' + train.name + ' for ' + formatPoints(train.price)
                 }
-                disabled={equipped || (!owned && garage.balance < train.price)}
-                onClick={() => setMessage(purchaseTrain(train.id))}
+                disabled={busy || equipped || (!owned && garage.balance < train.price)}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    setMessage(await purchaseTrain(train.id));
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
               >
                 {equipped ? 'Equipped' : owned ? 'Equip' : formatPoints(train.price)}
               </button>

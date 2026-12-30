@@ -2,8 +2,8 @@ import React from 'react';
 import { useSwitchyard } from './useSwitchyard.js';
 import { Leaderboard, ScoreSubmission } from './Leaderboard.jsx';
 import { ProfileButton, ProfileEditor } from './Profile.jsx';
-import { readProfile, storeProfile } from './profile.mjs';
-import { leaderboardConfigured, syncProfile } from './leaderboardClient.mjs';
+import { leaderboardConfigured, progressRequest } from './leaderboardClient.mjs';
+import { getOrCreatePlayer, createProgressStore } from './progress.mjs';
 import { Shop } from './Shop.jsx';
 import { formatDistance, formatPoints, trainFor } from './shop.mjs';
 import { readControls, saveControls, swipeDirection } from './controls.mjs';
@@ -242,6 +242,7 @@ function StartMenu({
   setProfile,
   controls,
   setControls,
+  progress,
 }) {
   const [shop, setShop] = React.useState(false);
   const [showProfile, setShowProfile] = React.useState(false);
@@ -286,7 +287,12 @@ function StartMenu({
           <i>.</i>
         </h1>
         {shop ? (
-          <Shop garage={state.garage} purchaseTrain={purchaseTrain} back={() => setShop(false)} />
+          <Shop
+            garage={state.garage}
+            purchaseTrain={purchaseTrain}
+            back={() => setShop(false)}
+            progress={progress}
+          />
         ) : showProfile ? (
           <ProfileEditor
             profile={profile}
@@ -309,7 +315,7 @@ function StartMenu({
             back={() => setSettings(false)}
           />
         ) : leaderboard ? (
-          <Leaderboard back={() => setLeaderboard(false)} />
+          <Leaderboard back={() => setLeaderboard(false)} progress={progress} profile={profile} />
         ) : cheats ? (
           <form
             className="menu-cheats menu-help"
@@ -381,6 +387,12 @@ function StartMenu({
               </p>
             )}
             <ProfileButton profile={profile} onClick={() => setShowProfile(true)} />
+            {progress?.pending > 0 && (
+              <p className="score-status">{progress.pending} run(s) awaiting sync</p>
+            )}
+            {progress?.lastError && !progress?.online && (
+              <p className="score-status">Playing offline · progress sync pending</p>
+            )}
             <button className="garage-link" onClick={() => setShop(true)} aria-label="Train shop">
               <span
                 className="garage-color"
@@ -457,13 +469,16 @@ function PauseMenu({ resume, menu, state, toggleSound, toggleMusic, profile, set
             <button className="secondary" onClick={menu}>
               Main menu
             </button>
+            {!state.invincible && (
+              <p className="run-detail">Ends this run and saves eligible distance and points.</p>
+            )}
           </>
         )}
       </div>
     </section>
   );
 }
-function GameOver({ state, start, menu, profile }) {
+function GameOver({ state, start, menu, profile, progress }) {
   return (
     <section className="overlay" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
       <div className="dialog">
@@ -487,9 +502,9 @@ function GameOver({ state, start, menu, profile }) {
         </p>
         <div className="wallet-earned">
           <strong>{formatPoints(state.points)}</strong> earned this run
-          {state.earned > 0 ? ' · added to your shop balance' : ''}
+          {state.earned > 0 && !leaderboardConfigured ? ' · added to your shop balance' : ''}
         </div>
-        <ScoreSubmission state={state} profile={profile} />
+        <ScoreSubmission state={state} profile={profile} progress={progress} />
         <button className="primary" autoFocus onClick={start}>
           Play again
         </button>
@@ -501,6 +516,28 @@ function GameOver({ state, start, menu, profile }) {
   );
 }
 export default function App() {
+  const [profile, setPlayer] = React.useState(getOrCreatePlayer);
+  const [progress, setProgress] = React.useState(null);
+  const [progressStore] = React.useState(() =>
+    leaderboardConfigured
+      ? createProgressStore({
+          player: profile,
+          request: progressRequest,
+          changed: (view) => {
+            setProgress(view);
+            setPlayer(view.profile);
+          },
+        })
+      : null,
+  );
+  const onCompleted = React.useCallback(
+    (proof) => {
+      const id = progressStore?.enqueue(proof);
+      void progressStore?.sync();
+      return id;
+    },
+    [progressStore],
+  );
   const {
     canvasRef,
     state,
@@ -515,30 +552,38 @@ export default function App() {
     rendererMode,
     toggleCamera,
     enterCheat,
-    purchaseTrain,
-  } = useSwitchyard();
-  const [profile, setProfile] = React.useState(readProfile);
+    purchaseTrain: localPurchase,
+    updateGarage,
+  } = useSwitchyard({
+    cloudGarage: leaderboardConfigured,
+    initialGarage: progressStore?.snapshot()?.garage,
+    onCompleted,
+  });
+  const purchaseTrain = progressStore ? progressStore.purchase : localPurchase;
+  const setProfile = (updated) => {
+    setPlayer(updated);
+    progressStore?.setProfile(updated);
+    void progressStore?.sync();
+  };
   React.useEffect(() => {
-    const pending = readProfile();
-    if (!leaderboardConfigured || !pending?.pendingSync) return;
-    let active = true;
-    syncProfile(pending)
-      .then(() => {
-        if (!active) return;
-        const current = readProfile();
-        if (
-          current?.playerId === pending.playerId &&
-          current.nickname === pending.nickname &&
-          current.avatar === pending.avatar
-        ) {
-          setProfile(storeProfile({ ...current, pendingSync: false }));
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
+    if (!progressStore) return;
+    const sync = () => {
+      void progressStore.sync();
     };
-  }, []);
+    sync();
+    const timer = setInterval(sync, 15000);
+    window.addEventListener('online', sync);
+    window.addEventListener('focus', sync);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', sync);
+      window.removeEventListener('focus', sync);
+    };
+  }, [progressStore]);
+  React.useEffect(() => {
+    if (progress?.snapshot?.garage)
+      updateGarage(progress.snapshot.garage, progress.snapshot.bestDistance);
+  }, [progress?.snapshot?.garage, progress?.snapshot?.bestDistance, updateGarage]);
   const [controls, setControlChoice] = React.useState(readControls);
   const swipe = React.useRef(null);
   const setControls = (value) => setControlChoice(saveControls(value));
@@ -613,6 +658,7 @@ export default function App() {
           setProfile={setProfile}
           controls={controls}
           setControls={setControls}
+          progress={progress}
         />
       )}
       {state.celebration && (
@@ -659,7 +705,7 @@ export default function App() {
         />
       )}
       {state.mode === 'over' && (
-        <GameOver state={state} start={start} menu={menu} profile={profile} />
+        <GameOver state={state} start={start} menu={menu} profile={profile} progress={progress} />
       )}
     </main>
   );

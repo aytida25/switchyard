@@ -39,6 +39,7 @@ export const initialSnapshot = {
   mode: 'ready',
   invincible: false,
   completedReplay: null,
+  completedRunId: null,
   points: 0,
   distance: 0,
   garage: { balance: 0, owned: ['golden'], selected: 'golden' },
@@ -64,7 +65,13 @@ export const initialSnapshot = {
 export function createGameController(
   canvas,
   onChange,
-  { rendererFactory = createCanvasRenderer, soundFactory = createSound } = {},
+  {
+    rendererFactory = createCanvasRenderer,
+    soundFactory = createSound,
+    cloudGarage = false,
+    onCompleted = () => null,
+    initialGarage = null,
+  } = {},
 ) {
   const savedBest = Number(read('switchyard-distance-best-v1', 0));
   let best = Number.isSafeInteger(savedBest) ? Math.max(0, savedBest) : 0,
@@ -73,7 +80,7 @@ export function createGameController(
     recordCelebrated = false,
     sound = read('switchyard-sound', 'on') !== 'off',
     music = read('switchyard-music', 'on') !== 'off';
-  let garage = readGarage(),
+  let garage = initialGarage ?? readGarage(),
     earned = 0,
     wreckCount = 0;
   let run = createRun(1),
@@ -93,7 +100,8 @@ export function createGameController(
     warned = -1,
     recordStarted = -1,
     replay = null,
-    completedReplay = null;
+    completedReplay = null,
+    completedRunId = null;
   run.trainModel = garage.selected;
   const renderer = rendererFactory(canvas),
     audio = soundFactory(sound, music);
@@ -122,6 +130,7 @@ export function createGameController(
       mode,
       invincible: run.invincible,
       completedReplay,
+      completedRunId,
       points: run.score,
       distance: distanceMeters(run),
       garage,
@@ -166,6 +175,7 @@ export function createGameController(
     wreckCount = 0;
     replay = createReplayRecorder(run.seed, run.invincible);
     completedReplay = null;
+    completedRunId = null;
     renderer.reset();
     crashStarted = 0;
     record = false;
@@ -179,7 +189,24 @@ export function createGameController(
     show('running');
     cue('switch');
   }
+  function settleRun(retired = false) {
+    if (!replay) return;
+    completedReplay = replay.complete(run, retired);
+    replay = null;
+    earned = run.invincible ? 0 : run.score;
+    if (!cloudGarage) garage = saveGarage(earnPoints(garage, run.score, run.invincible));
+    // Persist the proof at impact or retirement, before rendering any
+    // celebration/results UI. Starting a new run cannot delete the outbox.
+    if (completedReplay && cloudGarage) {
+      try {
+        completedRunId = onCompleted(completedReplay);
+      } catch {
+        completedRunId = null;
+      }
+    }
+  }
   function menu() {
+    if (mode === 'paused') settleRun(true);
     finishRecord();
     run = createRun(nextSeed, { invincible: run.invincible });
     run.trainModel = garage.selected;
@@ -187,6 +214,7 @@ export function createGameController(
     wreckCount = 0;
     replay = null;
     completedReplay = null;
+    completedRunId = null;
     renderer.reset();
     crashStarted = 0;
     record = false;
@@ -203,6 +231,16 @@ export function createGameController(
     return value
       ? 'Invincible mode enabled. Psychedelic wrecks active; ranking and shop rewards disabled.'
       : 'Normal mode restored.';
+  }
+  function setGarage(next, verifiedBest = 0) {
+    if (!next) return;
+    garage = next;
+    if (Number.isSafeInteger(verifiedBest) && verifiedBest > best) {
+      best = verifiedBest;
+      startingBest = Math.max(startingBest, verifiedBest);
+    }
+    if (mode === 'ready') run.trainModel = garage.selected;
+    publish();
   }
   function purchaseTrain(id) {
     if (mode !== 'ready') return 'Open the shop from the main menu.';
@@ -308,6 +346,7 @@ export function createGameController(
         toastUntil = 0;
         cue('crash', { speed: run.speed, reason: e.reason });
         mode = 'crashing';
+        settleRun();
         audio.setMode(mode, document.hidden);
       }
     }
@@ -350,10 +389,6 @@ export function createGameController(
     }
     if (mode === 'crashing' && performance.now() / 1000 >= overAt) {
       overAt = now;
-      completedReplay = replay?.complete(run) ?? null;
-      replay = null;
-      earned = run.invincible ? 0 : run.score;
-      garage = saveGarage(earnPoints(garage, run.score, run.invincible));
       show('over');
     }
     if (toastUntil && now > toastUntil) {
@@ -437,6 +472,7 @@ export function createGameController(
     toggleMusic,
     enterCheat,
     purchaseTrain,
+    setGarage,
     dispose() {
       if (disposed) return;
       disposed = true;

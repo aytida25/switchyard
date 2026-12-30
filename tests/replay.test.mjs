@@ -79,3 +79,25 @@ test('a collision without clearing a junction still records verified distance an
   assert(proof.distance > 0);
   assert.deepEqual(verifyReplay(proof), { score: 0, stage: 1, distance: proof.distance });
 });
+
+test('voluntarily ending a live run produces a verified retirement, not a fake crash', () => {
+  const run = createRun(1);
+  const trace = createReplayRecorder(run.seed, false);
+  choose(run);
+  trace.add(0);
+  for (let i = 0; i < 105; i++) {
+    trace.add(0.05);
+    step(run, 0.05);
+    run.events.length = 0;
+  }
+  assert(!run.dead);
+  const proof = trace.complete(run, true);
+  assert.equal(proof.version, 3);
+  assert.deepEqual(verifyReplay(proof), {
+    score: run.score,
+    distance: distanceMeters(run),
+    stage: run.stage + 1,
+  });
+  assert.equal(verifyReplay({ ...proof, version: 2 }), null);
+  assert.equal(verifyReplay({ ...proof, score: proof.score + 1 }), null);
+});

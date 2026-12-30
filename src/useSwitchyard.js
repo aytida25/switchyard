@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createGameController, initialSnapshot } from './controller.mjs';
 import { createPreferredRenderer } from './preferredRenderer.mjs';
 function getCamera() {
@@ -9,16 +9,18 @@ function getCamera() {
     return 'dynamic';
   }
 }
-export function useSwitchyard() {
+export function useSwitchyard({ cloudGarage = false, initialGarage = null, onCompleted } = {}) {
   const canvasRef = useRef(null),
     controller = useRef(null),
     cameraRef = useRef(getCamera());
+  const options = useRef({ cloudGarage, initialGarage, onCompleted });
   const [state, setState] = useState(initialSnapshot);
   const [cinematic, setCinematic] = useState(cameraRef.current),
     [rendererMode, setRendererMode] = useState('3D');
   useEffect(() => {
     if (!canvasRef.current) return;
     const instance = createGameController(canvasRef.current, setState, {
+      ...options.current,
       rendererFactory: (canvas) =>
         createPreferredRenderer(canvas, {
           cinematic: () => cameraRef.current,
@@ -42,6 +44,10 @@ export function useSwitchyard() {
       /* Camera controls remain usable when browser storage is unavailable. */
     }
   }
+  const updateGarage = useCallback(
+    (garage, best) => controller.current?.setGarage(garage, best),
+    [],
+  );
   return {
     canvasRef,
     state,
@@ -57,5 +63,6 @@ export function useSwitchyard() {
     toggleMusic: () => controller.current?.toggleMusic(),
     enterCheat: (code) => controller.current?.enterCheat(code),
     purchaseTrain: (id) => controller.current?.purchaseTrain(id),
+    updateGarage,
   };
 }

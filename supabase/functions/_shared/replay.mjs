@@ -22,10 +22,11 @@ export function createReplayRecorder(seed, invincible) {
       }
       events.push(delta);
     },
-    complete(run) {
-      if (!eligible || !run.dead || run.invincible || distanceMeters(run) <= 0) return null;
+    complete(run, retired = false) {
+      if (!eligible || (!run.dead && !retired) || run.invincible || distanceMeters(run) <= 0)
+        return null;
       return {
-        version: REPLAY_VERSION,
+        version: retired && !run.dead ? 3 : REPLAY_VERSION,
         seed,
         events: [...events],
         score: run.score,
@@ -38,14 +39,14 @@ export function createReplayRecorder(seed, invincible) {
 export function verifyReplay(proof) {
   if (
     !proof ||
-    ![1, REPLAY_VERSION].includes(proof.version) ||
+    ![1, REPLAY_VERSION, 3].includes(proof.version) ||
     !Number.isInteger(proof.seed) ||
     proof.seed < 0 ||
     proof.seed > 0xffffffff ||
     !Number.isInteger(proof.score) ||
     proof.score < 0 ||
     (proof.version === 1 && proof.score === 0) ||
-    (proof.version === REPLAY_VERSION &&
+    (proof.version >= REPLAY_VERSION &&
       (!Number.isSafeInteger(proof.distance) || proof.distance <= 0)) ||
     !Array.isArray(proof.events) ||
     proof.events.length === 0 ||
@@ -67,9 +68,9 @@ export function verifyReplay(proof) {
     else step(run, delta);
     run.events.length = 0;
   }
-  if (!run.dead || run.score !== proof.score) return null;
+  if ((proof.version === 3 ? run.dead : !run.dead) || run.score !== proof.score) return null;
   const distance = distanceMeters(run);
-  if (distance <= 0 || (proof.version === REPLAY_VERSION && proof.distance !== distance))
+  if (distance <= 0 || (proof.version >= REPLAY_VERSION && proof.distance !== distance))
     return null;
   return { score: run.score, stage: run.stage + 1, distance };
 }

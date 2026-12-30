@@ -1,3 +1,7 @@
 # This arcade endpoint is public by design. Scores must pass replay validation.
 [functions.leaderboard]
 verify_jwt = false
+
+# Player ownership is checked by the progress RPC using a hashed device secret.
+[functions.progress]
+verify_jwt = false
