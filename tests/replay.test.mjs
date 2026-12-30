@@ -20,9 +20,9 @@ function completedRun() {
     if (run.cleared < 5) select(part.safe || part.cargo || 1);
     else select(part.hazard || part.risk || 1);
     const dt = frames % 2 ? 0.02 : 0.06;
-    if (run.cleared === 1 && frames < 250)
+    if (run.cleared === 1 && frames < 250) {
       celebrationStep(run, dt, (delta) => trace.add(delta));
-    else {
+    } else {
       trace.add(dt);
       step(run, dt);
     }
@@ -51,9 +51,8 @@ test('invincible runs and unfinished games cannot produce a submission', () => {
 test('server uses the exact same replay and movement rules as the browser', async () => {
   for (const path of ['simulation.mjs', 'replay.mjs']) {
     const client = await readFile(new URL('../src/' + path, import.meta.url));
-    const server = await readFile(
-      new URL('../supabase/functions/_shared/' + path, import.meta.url),
-    );
+    const serverPath = '../supabase/functions/_shared/' + path;
+    const server = await readFile(new URL(serverPath, import.meta.url));
     assert.deepEqual(server, client, path);
   }
 });

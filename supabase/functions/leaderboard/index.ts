@@ -8,6 +8,14 @@ const origins = new Set([
 const maxBytes = 2_000_000;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function namedKeys(variable: string): Record<string, string> {
+  try {
+    return JSON.parse(Deno.env.get(variable) ?? '{}');
+  } catch {
+    return {};
+  }
+}
+
 Deno.serve(async (request) => {
   const origin = request.headers.get('origin');
   const allowedOrigin = origin && origins.has(origin) ? origin : 'https://aytida25.github.io';
@@ -24,14 +32,26 @@ Deno.serve(async (request) => {
   }
   if (origin && !origins.has(origin)) return respond({ error: 'Origin not allowed' }, 403);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  // The public client uses a publishable key. It is not a player identity or a
+  // secret; scores still have to pass replay verification before any write.
+  const clientKey = request.headers.get('apikey');
+  const allowedKeys = [
+    ...Object.values(namedKeys('SUPABASE_PUBLISHABLE_KEYS')),
+    Deno.env.get('SUPABASE_PUBLISHABLE_KEY'),
+    Deno.env.get('SUPABASE_ANON_KEY'),
+  ];
+  if (!clientKey || !allowedKeys.includes(clientKey))
+    return respond({ error: 'Invalid API key' }, 401);
+
   const url = Deno.env.get('SUPABASE_URL');
-  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const secret = namedKeys('SUPABASE_SECRET_KEYS').default || Deno.env.get('SUPABASE_SECRET_KEY');
+  const key = secret || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !key) return respond({ error: 'Leaderboard unavailable' }, 503);
-  const dbHeaders = {
+  const dbHeaders: Record<string, string> = {
     apikey: key,
-    Authorization: 'Bearer ' + key,
     'Content-Type': 'application/json',
   };
+  if (!secret) dbHeaders.Authorization = 'Bearer ' + key;
 
   try {
     if (request.method === 'GET') {

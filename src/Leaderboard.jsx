@@ -161,8 +161,7 @@ export function ScoreSubmission({ state }) {
 
   if (!leaderboardConfigured || state.score <= 0) return null;
   if (state.invincible) return <p className="score-status">Practice run · not ranked</p>;
-  if (!profile)
-    return <p className="score-status">Choose a nickname in Leaderboard to compete.</p>;
+  if (!profile) return <p className="score-status">Choose a nickname in Leaderboard to compete.</p>;
   if (!proof) return <p className="score-status">This run is not eligible for online ranking.</p>;
   if (status === 'failed')
     return (

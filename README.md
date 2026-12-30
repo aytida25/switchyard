@@ -44,8 +44,9 @@ The app is built into `dist/` with relative asset URLs. A static host should pub
 
 ## Optional shared leaderboard
 
-Online ranking is disabled until a Supabase project is configured. Local play and
-local personal bests still work. Players opt in by saving a public nickname; each
+The Switchyard GitHub Pages deployment uses the managed Supabase project by
+default. Other deployments can configure their own Supabase project. Local play
+and local personal bests still work without a backend. Players opt in by saving a public nickname; each
 device competes under a random ID, without a login.
 
 1. Apply the migration in `supabase/migrations/` to a dedicated Supabase project.
@@ -53,10 +54,11 @@ device competes under a random ID, without a login.
    `supabase/functions/_shared`. The function is publicly callable (JWT
    verification off); it checks the full deterministic replay before writing a
    score. The database itself denies direct anonymous writes and reads.
-3. Set GitHub repository Actions variables `VITE_SUPABASE_URL` and
+3. For an alternative deployment, set GitHub repository Actions variables `VITE_SUPABASE_URL` and
    `VITE_SUPABASE_PUBLISHABLE_KEY` to the project URL and public publishable key.
    Never put the service-role or secret key into the client, GitHub variables or
-   source. The function uses its server-only environment variables.
+   source. The function uses its server-only environment variables and validates
+   the public API key before handling requests.
 4. Run the Pages workflow. The game link does not change.
 
 The server saves only each device's best verified result and returns the top ten
