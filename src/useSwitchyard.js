@@ -51,6 +51,7 @@ export function useSwitchyard() {
     start: () => controller.current?.start(),
     menu: () => controller.current?.menu(),
     switchTrack: () => controller.current?.action(),
+    selectTrack: (side) => controller.current?.selectTrack(side),
     pause: () => controller.current?.pause(),
     toggleSound: () => controller.current?.toggleSound(),
     toggleMusic: () => controller.current?.toggleMusic(),

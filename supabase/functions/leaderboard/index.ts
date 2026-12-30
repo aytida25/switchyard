@@ -6,6 +6,7 @@ const origins = new Set([
   'http://127.0.0.1:4173',
 ]);
 const maxBytes = 2_000_000;
+const avatars = new Set(['conductor', 'engineer', 'steam', 'express', 'fox', 'robot']);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function namedKeys(variable: string): Record<string, string> {
@@ -24,7 +25,7 @@ Deno.serve(async (request) => {
     'Cache-Control': 'no-store',
     'Access-Control-Allow-Origin': allowedOrigin,
     'Access-Control-Allow-Headers': 'apikey, authorization, content-type',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
     Vary: 'Origin',
   };
   function respond(value: unknown, status = 200) {
@@ -57,14 +58,14 @@ Deno.serve(async (request) => {
     if (request.method === 'GET') {
       const result = await fetch(
         url +
-          '/rest/v1/switchyard_scores?select=nickname,score,stage,achieved_at' +
+          '/rest/v1/switchyard_rankings?select=nickname,avatar,score,stage,achieved_at' +
           '&order=score.desc,achieved_at.asc&limit=10',
         { headers: dbHeaders },
       );
       if (!result.ok) return respond({ error: 'Leaderboard unavailable' }, 503);
       return respond({ scores: await result.json() });
     }
-    if (request.method !== 'POST') return respond({ error: 'Method not allowed' }, 405);
+    if (request.method !== 'POST' && request.method !== 'PATCH') return respond({ error: 'Method not allowed' }, 405);
     if (Number(request.headers.get('content-length')) > maxBytes)
       return respond({ error: 'Replay too large' }, 413);
 
@@ -85,7 +86,7 @@ Deno.serve(async (request) => {
       body += decoder.decode(value, { stream: true });
     }
     body += decoder.decode();
-    let data: { playerId?: unknown; nickname?: unknown; proof?: unknown };
+    let data: { playerId?: unknown; nickname?: unknown; avatar?: unknown; proof?: unknown };
     try {
       data = JSON.parse(body);
     } catch {
@@ -102,14 +103,32 @@ Deno.serve(async (request) => {
     if (nickname.length < 2 || nickname.length > 20 || /[\u0000-\u001f\u007f]/.test(nickname))
       return respond({ error: 'Nickname must be 2–20 characters' }, 400);
 
+    const avatar = data.avatar ?? 'conductor';
+    if (typeof avatar !== 'string' || !avatars.has(avatar))
+      return respond({ error: 'Invalid avatar' }, 400);
+    if (request.method === 'PATCH') {
+      const result = await fetch(url + '/rest/v1/rpc/update_switchyard_profile', {
+        method: 'POST',
+        headers: dbHeaders,
+        body: JSON.stringify({
+          p_player_id: data.playerId,
+          p_nickname: nickname,
+          p_avatar: avatar,
+        }),
+      });
+      if (!result.ok) return respond({ error: 'Could not save profile' }, 503);
+      return respond({ ok: true });
+    }
+
     const verified = verifyReplay(data.proof);
     if (!verified) return respond({ error: 'Run could not be verified' }, 422);
-    const result = await fetch(url + '/rest/v1/rpc/record_switchyard_score', {
+    const result = await fetch(url + '/rest/v1/rpc/record_switchyard_score_v2', {
       method: 'POST',
       headers: dbHeaders,
       body: JSON.stringify({
         p_player_id: data.playerId,
         p_nickname: nickname,
+        p_avatar: avatar,
         p_score: verified.score,
         p_stage: verified.stage,
       }),
