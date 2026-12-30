@@ -1,9 +1,9 @@
 import React from 'react';
-import { getLeaderboard, leaderboardConfigured, submitScore } from './leaderboardClient.mjs';
+import { getLeaderboard, leaderboardConfigured } from './leaderboardClient.mjs';
 import { formatDistance } from './shop.mjs';
 import { Avatar } from './Profile.jsx';
 
-export function Leaderboard({ back }) {
+export function Leaderboard({ back, progress, profile }) {
   const [scores, setScores] = React.useState(null);
   const [refresh, setRefresh] = React.useState(0);
   const [loadError, setLoadError] = React.useState(false);
@@ -34,6 +34,11 @@ export function Leaderboard({ back }) {
         <p>Online leaderboard is unavailable in this preview. Local personal bests still work.</p>
       ) : (
         <div className="leaderboard-list" aria-live="polite">
+          {progress?.snapshot && <div className="leaderboard-empty">
+            <p>Your verified best: {formatDistance(progress.snapshot.bestDistance)}</p>
+            <p>{profile?.nickname ? (progress.snapshot.rank ? 'Your rank: #' + progress.snapshot.rank : 'Complete a run to rank.') : 'Guest results are saved privately. Choose a name to appear on the leaderboard.'}</p>
+          </div>}
+          {progress?.pending > 0 && <p>{progress.pending} run(s) awaiting sync.</p>}
           {loadError ? (
             <div className="leaderboard-empty">
               <p>Could not load scores.</p>
@@ -84,44 +89,15 @@ export function Leaderboard({ back }) {
   );
 }
 
-export function ScoreSubmission({ state, profile }) {
-  const [status, setStatus] = React.useState('');
-  const [attempt, setAttempt] = React.useState(0);
-  const proof = state.completedReplay;
-  React.useEffect(() => {
-    if (!leaderboardConfigured || state.invincible || !profile || !proof) return;
-    let active = true;
-    submitScore(profile, proof)
-      .then(() => {
-        if (active) setStatus('saved');
-      })
-      .catch(() => {
-        if (active) setStatus('failed');
-      });
-    return () => {
-      active = false;
-    };
-  }, [profile, proof, state.invincible, attempt]);
+export function ScoreSubmission({ state, profile, progress }) {
   if (state.invincible) return <p className="score-status">Practice run · not ranked</p>;
   if (!leaderboardConfigured || state.distance <= 0) return null;
-  if (!profile)
-    return <p className="score-status">Create your player profile to join the leaderboard.</p>;
-  if (!proof) return <p className="score-status">This run is not eligible for online ranking.</p>;
-  if (status === 'failed')
-    return (
-      <button
-        className="secondary score-status"
-        onClick={() => {
-          setStatus('');
-          setAttempt((value) => value + 1);
-        }}
-      >
-        Score not saved · Retry
-      </button>
-    );
-  return (
-    <p className="score-status" role="status">
-      {status === 'saved' ? 'Leaderboard distance submitted' : 'Verifying run…'}
-    </p>
-  );
+  if (!state.completedReplay) return <p className="score-status">This run is not eligible for online ranking.</p>;
+  if (!state.completedRunId) return <p className="score-status">Could not queue this run. Local best retained.</p>;
+  const receipt = progress?.receipts?.[state.completedRunId];
+  const label = receipt === 'saved'
+    ? (profile?.nickname ? 'Distance and points saved' : 'Guest result saved privately · name your profile anytime')
+    : receipt === 'rejected' ? 'Run could not be verified · local best retained'
+    : 'Run queued · will sync automatically';
+  return <p className="score-status" role="status">{label}</p>;
 }
