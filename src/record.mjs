@@ -12,7 +12,7 @@ export function recordUpdate(best, alreadyCelebrated, score) {
 // Preserve the existing route and scoring rules. The actual simulation crawls
 // through a verified-safe piece of the already-cleared track, never across a
 // new fork or collision. Incoming trains/crossings slow on the same clock.
-export function celebrationStep(run, dt) {
+export function celebrationStep(run, dt, onStep) {
   if (run.dead || dt <= 0) return 0;
   const speed = speedForProgress(run.d, run.cleared),
     next = section(run.seed, run.target);
@@ -36,6 +36,7 @@ export function celebrationStep(run, dt) {
   )
     return 0;
   Object.assign(run, probe);
+  onStep?.(delta);
   return (speed * delta) / dt;
 }
 export function recordCamera(run, aspect, base, age, reduced = false, steady = false) {

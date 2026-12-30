@@ -41,3 +41,32 @@ The game runs entirely in the browser. High scores and preferences use local sto
 ## Deployment
 
 The app is built into `dist/` with relative asset URLs. A static host should publish the contents of `dist/`, not the repository source. For GitHub Pages, select **GitHub Actions** as the Pages source. The workflow checks pull requests and deploys updates to `main` after formatting, lint, unit tests, browser tests, and the production build pass.
+
+## Optional shared leaderboard
+
+Online ranking is disabled until a Supabase project is configured. Local play and
+local personal bests still work. Players opt in by saving a public nickname; each
+device competes under a random ID, without a login.
+
+1. Apply the migration in `supabase/migrations/` to a dedicated Supabase project.
+2. Deploy `supabase/functions/leaderboard` with both files in
+   `supabase/functions/_shared`. The function is publicly callable (JWT
+   verification off); it checks the full deterministic replay before writing a
+   score. The database itself denies direct anonymous writes and reads.
+3. Set GitHub repository Actions variables `VITE_SUPABASE_URL` and
+   `VITE_SUPABASE_PUBLISHABLE_KEY` to the project URL and public publishable key.
+   Never put the service-role or secret key into the client, GitHub variables or
+   source. The function uses its server-only environment variables.
+4. Run the Pages workflow. The game link does not change.
+
+The server saves only each device's best verified result and returns the top ten
+nicknames, scores and stages. Invincible runs never produce a replay. Runs longer
+than the replay limits keep their local score but cannot be ranked online. Replay
+verification rejects fabricated score values, but does not prevent automated
+players from producing valid run inputs. Device IDs are not accounts and can be
+lost when browser data is cleared. Opting out stops future submissions; it does
+not remove scores previously shared online.
+
+When rules change, update `supabase/functions/_shared/simulation.mjs` and
+`supabase/functions/_shared/replay.mjs` from the matching `src/` files and
+increment the replay version for incompatible changes. Unit tests detect drift.

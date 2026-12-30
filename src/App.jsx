@@ -1,5 +1,6 @@
 import React from 'react';
 import { useSwitchyard } from './useSwitchyard.js';
+import { Leaderboard, ScoreSubmission } from './Leaderboard.jsx';
 
 function Icon({ children, size = 20 }) {
   return (
@@ -179,6 +180,7 @@ function StartMenu({
   enterCheat,
 }) {
   const [help, setHelp] = React.useState(false);
+  const [leaderboard, setLeaderboard] = React.useState(false);
   const [cheats, setCheats] = React.useState(false);
   const [code, setCode] = React.useState('');
   const [message, setMessage] = React.useState('');
@@ -191,6 +193,7 @@ function StartMenu({
     if (++taps.current.count >= 5) {
       taps.current = { count: 0, started: now };
       setHelp(false);
+      setLeaderboard(false);
       setCheats(true);
       setMessage('');
       setCode('');
@@ -209,7 +212,9 @@ function StartMenu({
           Switch<span>yard</span>
           <i>.</i>
         </h1>
-        {cheats ? (
+        {leaderboard ? (
+          <Leaderboard back={() => setLeaderboard(false)} />
+        ) : cheats ? (
           <form
             className="menu-cheats menu-help"
             aria-label="Cheat codes"
@@ -278,12 +283,14 @@ function StartMenu({
               <span>Play</span>
               <PlayIcon />
             </button>
-            <button className="menu-help-button" onClick={() => setHelp(true)}>
-              How to play{' '}
-              <Icon>
-                <path d="M7 17 17 7M7 7h10v10" />
-              </Icon>
-            </button>
+            <div className="menu-navigation">
+              <button className="menu-help-button" onClick={() => setHelp(true)}>
+                How to play
+              </button>
+              <button className="menu-help-button" onClick={() => setLeaderboard(true)}>
+                Leaderboard
+              </button>
+            </div>
             <div className="menu-settings">
               <button
                 onClick={toggleSound}
@@ -352,6 +359,7 @@ function GameOver({ state, start, menu }) {
         <p className="run-detail">
           STAGE {state.stage} · {state.risky} TIMED {state.risky === 1 ? 'PASS' : 'PASSES'}
         </p>
+        <ScoreSubmission state={state} />
         <button className="primary" autoFocus onClick={start}>
           Play again
         </button>

@@ -225,3 +225,22 @@ test('ghost cheat is menu-only and never saves a record or triggers a celebratio
   assert.equal(game.state.mode, 'crashing');
   assert.equal(game.state.best, 1);
 });
+
+test('completed normal runs expose a replay that reproduces the score', async (t) => {
+  const { verifyReplay } = await import('../src/replay.mjs');
+  const game = setup(t);
+  game.key('ArrowRight');
+  for (let frame = 0; frame < 2000 && game.state.mode !== 'over'; frame++) {
+    if (game.state.score > 0 && game.state.kind === 'clear' && game.state.mode === 'running')
+      game.controller.action();
+    game.tick(50);
+  }
+  assert.equal(game.state.mode, 'over');
+  assert(game.state.score > 0);
+  assert.deepEqual(verifyReplay(game.state.completedReplay), {
+    score: game.state.score,
+    stage: game.state.stage,
+  });
+  game.controller.menu();
+  assert.equal(game.state.completedReplay, null);
+});

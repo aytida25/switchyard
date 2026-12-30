@@ -1148,3 +1148,97 @@ canvas {
     animation: none !important;
   }
 }
+
+.menu-navigation {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.menu-navigation button {
+  justify-content: center;
+  padding-inline: 8px;
+}
+
+.leaderboard-panel {
+  gap: 10px;
+  max-height: 57dvh;
+  overflow-y: auto;
+}
+
+.leaderboard-heading,
+.leaderboard-input-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.leaderboard-panel .leaderboard-close,
+.leaderboard-input-row button {
+  width: auto;
+  min-height: 36px;
+}
+
+.leaderboard-list {
+  max-height: min(38dvh, 270px);
+  overflow-y: auto;
+}
+
+.leaderboard-list table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.leaderboard-caption {
+  text-align: left;
+  color: var(--muted);
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+
+.leaderboard-list th,
+.leaderboard-list td {
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.leaderboard-list th:last-child,
+.leaderboard-list td:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboard-list td:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+
+.leaderboard-profile {
+  display: grid;
+  gap: 6px;
+}
+
+.leaderboard-profile label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.leaderboard-profile input {
+  min-width: 0;
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+  font-size: 16px;
+}
+
+.score-status {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 10px;
+}
