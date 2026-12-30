@@ -70,10 +70,20 @@ export const DISTRICTS = [
   },
 ];
 export const GHOST_DISTRICT = {
-  sky: '#490c38', fog: '#631237', earth: '#591a32', edge: '#2e132c',
-  grass: ['#b62847', '#732a62', '#d34562'], tree: ['#531342', '#9d2054', '#a5317d'],
-  rock: '#683652', water: '#ae174e', sun: '#ff405c', ambient: '#f0a2e5',
-  ground: '#d51845', key: 2.9, fill: 1.45, exposure: 1.05,
+  sky: '#490c38',
+  fog: '#631237',
+  earth: '#591a32',
+  edge: '#2e132c',
+  grass: ['#b62847', '#732a62', '#d34562'],
+  tree: ['#531342', '#9d2054', '#a5317d'],
+  rock: '#683652',
+  water: '#ae174e',
+  sun: '#ff405c',
+  ambient: '#f0a2e5',
+  ground: '#d51845',
+  key: 2.9,
+  fill: 1.45,
+  exposure: 1.05,
 };
 const geo = {
   box: new THREE.BoxGeometry(1, 1, 1),

@@ -112,7 +112,10 @@ function Hud({ state, pause, toggleCamera, cinematic, rendererMode }) {
             <span>{state.invincible ? 'BEST · LOCKED' : 'BEST'}</span>
             <strong>{formatDistance(state.bestDistance)}</strong>
           </div>
-          <div className="stat run-points"><span>{state.invincible ? 'PRACTICE POINTS' : 'POINTS'}</span><strong>{formatPoints(state.points)}</strong></div>
+          <div className="stat run-points">
+            <span>{state.invincible ? 'PRACTICE POINTS' : 'POINTS'}</span>
+            <strong>{formatPoints(state.points)}</strong>
+          </div>
           {state.invincible && <small className="wreck-counter">{state.wreckCount} WRECKS</small>}
         </div>
         <div className="tools">
@@ -372,11 +375,24 @@ function StartMenu({
           </div>
         ) : (
           <>
-            {message && <p className="cheat-notice" role="status">{message}</p>}
+            {message && (
+              <p className="cheat-notice" role="status">
+                {message}
+              </p>
+            )}
             <ProfileButton profile={profile} onClick={() => setShowProfile(true)} />
             <button className="garage-link" onClick={() => setShop(true)} aria-label="Train shop">
-              <span className="garage-color" style={{ '--train-color': trainFor(state.garage.selected).color }} aria-hidden="true"><RailMark /></span>
-              <span><small>Train shop</small><strong>{trainFor(state.garage.selected).name}</strong></span>
+              <span
+                className="garage-color"
+                style={{ '--train-color': trainFor(state.garage.selected).color }}
+                aria-hidden="true"
+              >
+                <RailMark />
+              </span>
+              <span>
+                <small>Train shop</small>
+                <strong>{trainFor(state.garage.selected).name}</strong>
+              </span>
               <b>{formatPoints(state.garage.balance)}</b>
             </button>
             <div className="menu-record">
@@ -469,7 +485,10 @@ function GameOver({ state, start, menu, profile }) {
         <p className="run-detail">
           STAGE {state.stage} · {state.risky} TIMED {state.risky === 1 ? 'PASS' : 'PASSES'}
         </p>
-        <div className="wallet-earned"><strong>{formatPoints(state.points)}</strong> earned this run{state.earned > 0 ? ' · added to your shop balance' : ''}</div>
+        <div className="wallet-earned">
+          <strong>{formatPoints(state.points)}</strong> earned this run
+          {state.earned > 0 ? ' · added to your shop balance' : ''}
+        </div>
         <ScoreSubmission state={state} profile={profile} />
         <button className="primary" autoFocus onClick={start}>
           Play again

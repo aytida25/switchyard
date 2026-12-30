@@ -24,7 +24,13 @@ export function createReplayRecorder(seed, invincible) {
     },
     complete(run) {
       if (!eligible || !run.dead || run.invincible || distanceMeters(run) <= 0) return null;
-      return { version: REPLAY_VERSION, seed, events: [...events], score: run.score, distance: distanceMeters(run) };
+      return {
+        version: REPLAY_VERSION,
+        seed,
+        events: [...events],
+        score: run.score,
+        distance: distanceMeters(run),
+      };
     },
   };
 }
@@ -39,7 +45,8 @@ export function verifyReplay(proof) {
     !Number.isInteger(proof.score) ||
     proof.score < 0 ||
     (proof.version === 1 && proof.score === 0) ||
-    (proof.version === REPLAY_VERSION && (!Number.isSafeInteger(proof.distance) || proof.distance <= 0)) ||
+    (proof.version === REPLAY_VERSION &&
+      (!Number.isSafeInteger(proof.distance) || proof.distance <= 0)) ||
     !Array.isArray(proof.events) ||
     proof.events.length === 0 ||
     proof.events.length > MAX_REPLAY_EVENTS
@@ -62,6 +69,7 @@ export function verifyReplay(proof) {
   }
   if (!run.dead || run.score !== proof.score) return null;
   const distance = distanceMeters(run);
-  if (distance <= 0 || (proof.version === REPLAY_VERSION && proof.distance !== distance)) return null;
+  if (distance <= 0 || (proof.version === REPLAY_VERSION && proof.distance !== distance))
+    return null;
   return { score: run.score, stage: run.stage + 1, distance };
 }

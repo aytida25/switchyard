@@ -44,7 +44,9 @@ test('leaderboard endpoint validates keys and replays before writing scores', as
   const list = await handle(request('GET', 'public-test'));
   assert.deepEqual(await list.json(), { scores: [] });
   assert.equal(calls[0].options.headers.apikey, 'private-test');
-  const ranked = await handle(new Request(endpoint + '?metric=distance', { headers: { apikey: 'public-test' } }));
+  const ranked = await handle(
+    new Request(endpoint + '?metric=distance', { headers: { apikey: 'public-test' } }),
+  );
   assert.equal(ranked.status, 200);
   assert.match(calls.pop().url, /switchyard_distance_rankings.*order=distance_meters.desc/);
 

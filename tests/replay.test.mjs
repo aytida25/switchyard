@@ -35,9 +35,16 @@ function completedRun() {
 
 test('server recomputes a completed ordinary run, including slow motion', () => {
   const { run, proof } = completedRun();
-  assert.deepEqual(verifyReplay(proof), { score: run.score, stage: run.stage + 1, distance: distanceMeters(run) });
+  assert.deepEqual(verifyReplay(proof), {
+    score: run.score,
+    stage: run.stage + 1,
+    distance: distanceMeters(run),
+  });
   assert.equal(verifyReplay({ ...proof, distance: proof.distance + 1 }), null);
-  assert.deepEqual(verifyReplay({ ...proof, version: 1, distance: undefined }), verifyReplay(proof));
+  assert.deepEqual(
+    verifyReplay({ ...proof, version: 1, distance: undefined }),
+    verifyReplay(proof),
+  );
   assert.equal(verifyReplay({ ...proof, score: proof.score + 100 }), null);
   assert.equal(verifyReplay({ ...proof, events: proof.events.slice(0, -1) }), null);
   assert.equal(verifyReplay({ ...proof, events: [...proof.events, 0] }), null);

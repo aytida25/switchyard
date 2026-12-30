@@ -157,7 +157,14 @@ export function createCanvasRenderer(canvas) {
       rail: '#9ab9ce',
     },
   ];
-  const ghostTheme = { base: '#5e2037', stripe: '#e9497138', deep: '#32132b', bed: '#51273e', edge: '#331e36', rail: '#e7b4ce' };
+  const ghostTheme = {
+    base: '#5e2037',
+    stripe: '#e9497138',
+    deep: '#32132b',
+    bed: '#51273e',
+    edge: '#331e36',
+    rail: '#e7b4ce',
+  };
   function themeAt(z) {
     if (run.invincible) return ghostTheme;
     return themes[stageAt(Math.floor(z / LENGTH)).theme];
@@ -598,7 +605,9 @@ export function createCanvasRenderer(canvas) {
     if (!t) return;
     for (let j = 0; j <= t.cars; j++) {
       const ghost = run.ghostWrecks?.[i],
-        pose = ghost ? ghostWreckPose(run.time - ghost.time, ghost.direction, j, reduced.matches) : null,
+        pose = ghost
+          ? ghostWreckPose(run.time - ghost.time, ghost.direction, j, reduced.matches)
+          : null,
         z = (ghost?.trafficD ?? t.d) + j * 3.2,
         pos = incomingPose(run, part, z),
         [x, y] = pt(pos.x, z);
@@ -660,7 +669,9 @@ export function createCanvasRenderer(canvas) {
         Math.max(1, scale * 0.055),
       );
     const ghost = run.ghostWrecks?.[i],
-      pose = ghost ? ghostWreckPose(run.time - ghost.time, ghost.direction, 0, reduced.matches) : null,
+      pose = ghost
+        ? ghostWreckPose(run.time - ghost.time, ghost.direction, 0, reduced.matches)
+        : null,
       gate = crossing(part, ghost?.time ?? run.time),
       direction = Math.sin(gate.phase * Math.PI * 2) > 0 ? -Math.PI / 2 : Math.PI / 2;
     engine(

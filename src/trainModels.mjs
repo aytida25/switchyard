@@ -247,7 +247,10 @@ function ember(b) {
 // Bramble: an original compact teal-and-cream tank engine with a brass bell,
 // rounded boiler and oversized driving wheels. No character likeness or marks.
 function bramble(b) {
-  const teal = '#2ab1a0', cream = '#fff0cc', navy = '#173946', brass = '#dfb36b';
+  const teal = '#2ab1a0',
+    cream = '#fff0cc',
+    navy = '#173946',
+    brass = '#dfb36b';
   chassis(b, { body: navy });
   b.cyl(teal, 0, 1.18, -0.36, 0.56, 1.84, 'z');
   for (const z of [-1.03, -0.41, 0.21]) b.cyl(brass, 0, 1.18, z, 0.575, 0.065, 'z');
@@ -345,7 +348,14 @@ function wheelset(radius, steam) {
   }
   return b.group();
 }
-const builds = { golden, ironhaul, silverline, express: (b) => silverline(b, true), ember, bramble };
+const builds = {
+  golden,
+  ironhaul,
+  silverline,
+  express: (b) => silverline(b, true),
+  ember,
+  bramble,
+};
 function template(kind, car) {
   const key = kind + ':' + car;
   if (cache.has(key)) return cache.get(key);

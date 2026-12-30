@@ -11,7 +11,13 @@ import {
   incomingPose,
 } from './simulation.mjs';
 import { cameraPlan } from './camera.mjs';
-import { crashPose, crashParticles, particlePose, CRASH_DURATION, ghostWreckPose } from './crash.mjs';
+import {
+  crashPose,
+  crashParticles,
+  particlePose,
+  CRASH_DURATION,
+  ghostWreckPose,
+} from './crash.mjs';
 import { recordCamera, recordParticles } from './record.mjs';
 import { createTrainModel, animateTrainModel, TRAFFIC_MODELS } from './trainModels.mjs';
 
@@ -524,7 +530,8 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
       return mesh;
     });
     const crashTemp = new THREE.Object3D();
-    let crashSpecs = null, crashKey = null;
+    let crashSpecs = null,
+      crashKey = null;
     const recordMats = [
       new THREE.MeshBasicMaterial({ color: '#fff', toneMapped: false }),
       new THREE.MeshBasicMaterial({
@@ -736,7 +743,11 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
               c.crossingTrain.position.z = -c.p.check;
               c.crossingTrain.rotation.set(0, Math.PI / 2, 0);
             }
-            if (ghost) applyWreck(c.crossingTrain, ghostWreckPose(run.time - ghost.time, ghost.direction, 0, motionQuery.matches));
+            if (ghost)
+              applyWreck(
+                c.crossingTrain,
+                ghostWreckPose(run.time - ghost.time, ghost.direction, 0, motionQuery.matches),
+              );
             const delta = Math.max(0, i * LENGTH + c.p.check - run.d) / run.speed;
             c.forecast.update(crossing(c.p, run.time + delta).phase);
             c.forecast.sprite.visible =
@@ -780,7 +791,11 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
           obj.position.set(here.x, here.y + 0.22, run.d - d);
           obj.rotation.set(-pitch, Math.PI + yaw, 0, 'YXZ');
           animateTrainModel(obj, -d, run.time, !motionQuery.matches && !run.dead && !ghost);
-          if (ghost) applyWreck(obj, ghostWreckPose(run.time - ghost.time, ghost.direction, j, motionQuery.matches));
+          if (ghost)
+            applyWreck(
+              obj,
+              ghostWreckPose(run.time - ghost.time, ghost.direction, j, motionQuery.matches),
+            );
           if (
             wreck &&
             run.crash.reason === 'Oncoming train' &&

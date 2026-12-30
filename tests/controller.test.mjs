@@ -254,3 +254,20 @@ test('completed normal runs expose a replay that reproduces the score', async (t
   game.controller.menu();
   assert.equal(game.state.completedReplay, null);
 });
+
+test('forward distance increases before points are earned and freezes while paused', (t) => {
+  const game = setup(t);
+  game.controller.start();
+  for (let frame = 0; frame < 10; frame++) game.tick(50);
+  assert(game.state.distance > 0);
+  assert.equal(game.state.points, 0);
+  game.controller.pause();
+  const distance = game.state.distance;
+  for (let frame = 0; frame < 10; frame++) game.tick(50);
+  assert.equal(game.state.distance, distance);
+  assert.equal(game.state.bestDistance, distance);
+  game.controller.menu();
+  assert.equal(game.state.distance, 0);
+  assert.equal(game.state.bestDistance, distance);
+  assert.equal(game.state.garage.balance, 0);
+});

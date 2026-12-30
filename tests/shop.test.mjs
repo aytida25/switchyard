@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseTrain, earnPoints, readGarage, saveGarage, formatPoints, formatDistance } from '../src/shop.mjs';
+import {
+  chooseTrain,
+  earnPoints,
+  readGarage,
+  saveGarage,
+  formatPoints,
+  formatDistance,
+} from '../src/shop.mjs';
 
 test('garage earns normal run points, rejects cheats and persists purchase and selection', () => {
   const data = new Map();
@@ -23,7 +30,9 @@ test('garage earns normal run points, rejects cheats and persists purchase and s
   assert.equal(formatDistance(1530), '1.53 km');
 });
 test('invalid saved wallet values, train ids and scores are normalized', () => {
-  const storage = { getItem: () => JSON.stringify({ balance: -7, owned: ['unknown'], selected: 'unknown' }) };
+  const storage = {
+    getItem: () => JSON.stringify({ balance: -7, owned: ['unknown'], selected: 'unknown' }),
+  };
   const garage = readGarage(storage);
   assert.deepEqual(garage, { balance: 0, owned: ['golden'], selected: 'golden' });
   assert.equal(earnPoints(garage, Infinity, false), garage);

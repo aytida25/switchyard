@@ -80,7 +80,7 @@ test('title screen controls and small-screen layout', async ({ page }) => {
   const menu = page.getByRole('region', { name: 'Start game' });
   await expect(menu).toBeVisible();
   await expect(menu.locator('.menu-game-kind, .menu-scenery-label')).toHaveCount(0);
-  await expect(menu.getByText('PERSONAL BEST')).toBeVisible();
+  await expect(menu.getByText('BEST DISTANCE')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'How to play' }).click();
   await expect(page.getByRole('heading', { name: 'How to play' })).toBeVisible();
@@ -301,7 +301,9 @@ test('personal best ties do not celebrate, double whistle fires once, later reco
     await page.keyboard.press('Space');
   await advanceUntil(async () => (await game.getAttribute('data-celebrating')) === 'yes');
   await expect(page.getByRole('status')).toContainText('NEW PERSONAL BEST');
-  const saved = await page.evaluate(() => Number(localStorage.getItem('switchyard-distance-best-v1')));
+  const saved = await page.evaluate(() =>
+    Number(localStorage.getItem('switchyard-distance-best-v1')),
+  );
   expect(saved).toBeGreaterThan(300);
   await expect
     .poll(() => page.evaluate(() => window.__sweeps), { timeout: 3000 })
@@ -482,11 +484,16 @@ test('swipe mode selects a branch; tap mode and desktop click still work', async
   await expect(page.locator('.switch-button')).toHaveCount(0);
 });
 
-test('shop unlocks a 3D engine, spends points once, and remembers the equipped engine', async ({ page }) => {
+test('shop unlocks a 3D engine, spends points once, and remembers the equipped engine', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
     if (!localStorage.getItem('switchyard-garage-v1')) {
-      localStorage.setItem('switchyard-garage-v1', JSON.stringify({ balance: 22, owned: ['golden'], selected: 'golden' }));
+      localStorage.setItem(
+        'switchyard-garage-v1',
+        JSON.stringify({ balance: 22, owned: ['golden'], selected: 'golden' }),
+      );
     }
   });
   await page.goto('/');
