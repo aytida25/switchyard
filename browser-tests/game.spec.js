@@ -32,7 +32,7 @@ test('3D game runs in desktop Chromium and controls respond', async ({ page }) =
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await expect(page.locator('#game')).toHaveClass('running');
   // The first junction is always right-safe. Let the train clear it.
-  await expect(page.locator('.stat').first().locator('strong')).not.toHaveText('0.0 km', {
+  await expect(page.locator('.run-points strong')).not.toHaveText('0 pts', {
     timeout: 65000,
   });
   await expect(page.locator('#game')).toHaveAttribute('data-celebrating', 'yes');
@@ -80,7 +80,7 @@ test('title screen controls and small-screen layout', async ({ page }) => {
   const menu = page.getByRole('region', { name: 'Start game' });
   await expect(menu).toBeVisible();
   await expect(menu.locator('.menu-game-kind, .menu-scenery-label')).toHaveCount(0);
-  await expect(menu.getByText('PERSONAL BEST')).toBeVisible();
+  await expect(menu.getByText('BEST DISTANCE')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'How to play' }).click();
   await expect(page.getByRole('heading', { name: 'How to play' })).toBeVisible();
@@ -223,7 +223,7 @@ test('collision plays a cinematic crash before game over and restarts cleanly', 
   expect(result.elapsed).toBeGreaterThanOrEqual(500);
   expect(result.cueToOver).toBeGreaterThanOrEqual(1150);
   expect(result.sweeps).toBeGreaterThanOrEqual(5);
-  await expect(page.locator('.stat').first().locator('strong')).toHaveText('0.0 km');
+  await expect(page.locator('.run-points strong')).toHaveText('0 pts');
   await expect(page.getByText('Space also restarts the run.', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Play again', exact: true }).click();
   await expect(game).toHaveClass('running');
@@ -236,7 +236,7 @@ test('personal best ties do not celebrate, double whistle fires once, later reco
   test.setTimeout(60000);
   await page.clock.install();
   await page.addInitScript(() => {
-    localStorage.setItem('switchyard-rail-best', '1');
+    localStorage.setItem('switchyard-distance-best-v1', '300');
     localStorage.setItem('switchyard-music', 'off');
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...args) {
@@ -280,7 +280,7 @@ test('personal best ties do not celebrate, double whistle fires once, later reco
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   const game = page.locator('#game'),
-    score = page.locator('.stat').first().locator('strong'),
+    score = page.locator('.run-points strong'),
     switchControl = page.locator('#game');
   const advanceUntil = async (check) => {
     await expect
@@ -294,15 +294,17 @@ test('personal best ties do not celebrate, double whistle fires once, later reco
       .toBe(true);
   };
   await page.keyboard.press('ArrowRight');
-  await advanceUntil(async () => (await score.textContent()) === '0.1 km');
+  await advanceUntil(async () => (await score.textContent()) === '1 pts');
   await expect(game).toHaveAttribute('data-celebrating', 'no');
   // The next junction should always be taken along the safe side.
   if ((await switchControl.getAttribute('data-next-side')).includes('ONCOMING'))
     await page.keyboard.press('Space');
   await advanceUntil(async () => (await game.getAttribute('data-celebrating')) === 'yes');
   await expect(page.getByRole('status')).toContainText('NEW PERSONAL BEST');
-  const saved = await page.evaluate(() => Number(localStorage.getItem('switchyard-rail-best')));
-  expect(saved).toBeGreaterThan(1);
+  const saved = await page.evaluate(() =>
+    Number(localStorage.getItem('switchyard-distance-best-v1')),
+  );
+  expect(saved).toBeGreaterThan(300);
   await expect
     .poll(() => page.evaluate(() => window.__sweeps), { timeout: 3000 })
     .toBeGreaterThanOrEqual(6);
@@ -312,7 +314,7 @@ test('personal best ties do not celebrate, double whistle fires once, later reco
     await page.keyboard.press('Space');
   await advanceUntil(() =>
     page.evaluate(
-      (previous) => Number(localStorage.getItem('switchyard-rail-best')) > previous,
+      (previous) => Number(localStorage.getItem('switchyard-distance-best-v1')) > previous,
       saved,
     ),
   );
@@ -358,7 +360,7 @@ test('hidden cheat menu works on mobile and invincible runs do not save highscor
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.install();
   await page.addInitScript(() => {
-    localStorage.setItem('switchyard-rail-best', '0');
+    localStorage.setItem('switchyard-distance-best-v1', '0');
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...args) {
       if (type.startsWith('webgl')) return null;
@@ -388,15 +390,16 @@ test('hidden cheat menu works on mobile and invincible runs do not save highscor
   await expect(game).toHaveClass('ready');
   await code.press('Enter');
   await expect(page.getByRole('status')).toContainText('Invincible mode enabled');
-  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(game).toHaveAttribute('data-invincible', 'yes');
   await expect(page.getByText('BEST · LOCKED', { exact: true })).toBeVisible();
   await page.clock.runFor(6500);
   await expect(game).toHaveClass('running');
-  await expect(page.locator('.stat').first().locator('strong')).not.toHaveText('0.0 km');
+  await expect(page.locator('.run-points strong')).not.toHaveText('0 pts');
   await expect(game).toHaveAttribute('data-celebrating', 'no');
-  expect(await page.evaluate(() => localStorage.getItem('switchyard-rail-best'))).toBe('0');
+  await expect(game).not.toHaveAttribute('data-wreck-count', '0');
+  expect(await page.evaluate(() => localStorage.getItem('switchyard-distance-best-v1'))).toBe('0');
   await page.getByRole('button', { name: 'Pause game' }).click();
   await page.getByRole('button', { name: 'Main menu' }).click();
   await reveal();
@@ -479,4 +482,34 @@ test('swipe mode selects a branch; tap mode and desktop click still work', async
   await expect(game).toHaveAttribute('data-next-side', /^LEFT/);
   await expect(page.getByRole('button', { name: 'Mute sound' })).toHaveCount(0);
   await expect(page.locator('.switch-button')).toHaveCount(0);
+});
+
+test('shop unlocks a 3D engine, spends points once, and remembers the equipped engine', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('switchyard-garage-v1')) {
+      localStorage.setItem(
+        'switchyard-garage-v1',
+        JSON.stringify({ balance: 22, owned: ['golden'], selected: 'golden' }),
+      );
+    }
+  });
+  await page.goto('/');
+  const game = page.locator('#game');
+  await expect(game).toHaveAttribute('data-renderer', '3D');
+  await page.getByRole('button', { name: 'Train shop' }).click();
+  await expect(page.getByRole('heading', { name: 'Train shop' })).toBeVisible();
+  await page.getByRole('button', { name: 'Buy Bramble for 15 pts' }).click();
+  await expect(game).toHaveAttribute('data-train-model', 'bramble');
+  await expect(page.locator('.wallet strong')).toHaveText('7 pts');
+  await expect(page.getByRole('button', { name: 'Bramble equipped' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Equip Golden Rail' }).click();
+  await page.getByRole('button', { name: 'Equip Bramble' }).click();
+  await expect(page.locator('.wallet strong')).toHaveText('7 pts');
+  await page.reload();
+  await expect(game).toHaveAttribute('data-train-model', 'bramble');
+  await page.getByRole('button', { name: 'Train shop' }).click();
+  await expect(page.locator('.wallet strong')).toHaveText('7 pts');
 });

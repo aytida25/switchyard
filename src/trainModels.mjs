@@ -243,6 +243,35 @@ function ember(b) {
   b.box(colors.copper, 0, 0.54, -1.39, 1.62, 0.21, 0.2);
   for (let i = 0; i < 7; i++) b.box(colors.dark, -0.63 + i * 0.21, 0.44, -1.49, 0.055, 0.16, 0.055);
 }
+
+// Bramble: an original compact teal-and-cream tank engine with a brass bell,
+// rounded boiler and oversized driving wheels. No character likeness or marks.
+function bramble(b) {
+  const teal = '#2ab1a0',
+    cream = '#fff0cc',
+    navy = '#173946',
+    brass = '#dfb36b';
+  chassis(b, { body: navy });
+  b.cyl(teal, 0, 1.18, -0.36, 0.56, 1.84, 'z');
+  for (const z of [-1.03, -0.41, 0.21]) b.cyl(brass, 0, 1.18, z, 0.575, 0.065, 'z');
+  b.cyl(navy, 0, 1.18, -1.32, 0.5, 0.18, 'z');
+  b.cyl(brass, 0, 1.18, -1.43, 0.19, 0.07, 'z');
+  b.cyl('#fff6ce', 0, 1.18, -1.48, 0.14, 0.035, 'z', true);
+  b.shell(teal, 1.48, 0.64, 1.87, 0.8, 1.02, 0.12);
+  b.shell(cream, 1.65, 1.83, 2.06, 0.8, 1.13, 0.18);
+  windows(b, { side: 0.74, y: 1.56, z: 0.82, front: 0.28, width: 0.54 });
+  b.cyl(navy, 0, 1.84, -0.94, 0.16, 0.42);
+  b.cyl(brass, 0, 2.05, -0.94, 0.25, 0.1);
+  b.cyl(brass, 0, 1.78, -0.15, 0.16, 0.26);
+  for (const side of [-1, 1]) {
+    b.box(teal, side * 0.55, 0.99, -0.28, 0.37, 0.59, 1.54);
+    b.box(cream, side * 0.743, 0.96, -0.28, 0.035, 0.12, 1.44);
+    b.box(brass, side * 0.765, 0.68, -0.29, 0.06, 0.09, 1.51);
+    b.box(cream, side * 0.75, 1.13, 0.8, 0.035, 0.22, 0.35);
+  }
+  b.box(navy, 0, 0.53, -1.43, 1.63, 0.26, 0.18);
+  b.box(brass, 0, 0.47, -1.53, 1.36, 0.09, 0.06);
+}
 function wagon(b, type) {
   chassis(b, { length: 2.6, body: type === 'golden' ? colors.green : colors.dark });
   if (type === 'silverline') {
@@ -319,12 +348,19 @@ function wheelset(radius, steam) {
   }
   return b.group();
 }
-const builds = { golden, ironhaul, silverline, express: (b) => silverline(b, true), ember };
+const builds = {
+  golden,
+  ironhaul,
+  silverline,
+  express: (b) => silverline(b, true),
+  ember,
+  bramble,
+};
 function template(kind, car) {
   const key = kind + ':' + car;
   if (cache.has(key)) return cache.get(key);
   const b = builder(),
-    steam = kind === 'ember' && !car;
+    steam = (kind === 'ember' || kind === 'bramble') && !car;
   if (car) wagon(b, kind === 'express' ? 'silverline' : kind);
   else builds[kind](b);
   const root = b.group(),
@@ -362,7 +398,7 @@ export function animateTrainModel(model, distance, time = 0, smoke = true) {
     if (part.name === 'axle') part.rotation.x = angle;
     if (part.name === 'smoke') {
       const age = (((time * 1.45 + part.userData.index / 3) % 1) + 1) % 1,
-        steam = model.userData.kind === 'ember';
+        steam = ['ember', 'bramble'].includes(model.userData.kind);
       part.visible = smoke;
       part.position.set(
         Math.sin(age * 4) * 0.09,

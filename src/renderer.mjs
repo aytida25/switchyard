@@ -9,8 +9,9 @@ import {
   opponent,
   incomingPose,
 } from './simulation.mjs';
-import { crashPose, crashParticles, particlePose } from './crash.mjs';
+import { crashPose, crashParticles, particlePose, ghostWreckPose } from './crash.mjs';
 import { recordParticles } from './record.mjs';
+import { trainFor } from './shop.mjs';
 
 /** 2D renderer. A future Three.js renderer can implement this same interface. */
 export function createCanvasRenderer(canvas) {
@@ -29,6 +30,7 @@ export function createCanvasRenderer(canvas) {
     wreckAge = 0,
     recordAge = -1,
     crashSpecs = null,
+    crashKey = null,
     decorativeTime = 0;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const partAt = (i) => {
@@ -155,7 +157,16 @@ export function createCanvasRenderer(canvas) {
       rail: '#9ab9ce',
     },
   ];
+  const ghostTheme = {
+    base: '#5e2037',
+    stripe: '#e9497138',
+    deep: '#32132b',
+    bed: '#51273e',
+    edge: '#331e36',
+    rail: '#e7b4ce',
+  };
   function themeAt(z) {
+    if (run.invincible) return ghostTheme;
     return themes[stageAt(Math.floor(z / LENGTH)).theme];
   }
   function landscapeObject(px, py, q, s, theme, ix, z) {
@@ -524,6 +535,7 @@ export function createCanvasRenderer(canvas) {
           '#a0a58d',
           0.7,
         );
+    const playerColor = trainFor(run.trainModel).color;
     if (wagon) {
       round(-w * 0.45, -h * 0.47, w * 0.9, h * 0.94, w * 0.12, '#98703d', '#f3c779', 1.2);
       round(-w * 0.33, -h * 0.37, w * 0.66, h * 0.74, w * 0.08, '#634c32');
@@ -546,7 +558,7 @@ export function createCanvasRenderer(canvas) {
         w * 0.84,
         h * 0.87,
         w * 0.15,
-        enemy ? '#ed7a56' : '#f4c24f',
+        enemy ? '#ed7a56' : playerColor,
         enemy ? '#f9b082' : '#fff09d',
         Math.max(1, w * 0.065),
       );
@@ -580,6 +592,11 @@ export function createCanvasRenderer(canvas) {
       );
       for (const k of [-1, 1]) circle(k * w * 0.26, -h * 0.39, w * 0.085, '#fffac5');
       line(-w * 0.33, h * 0.37, w * 0.33, h * 0.37, '#374a32', Math.max(1.2, w * 0.065));
+      if (!enemy && ['bramble', 'ember'].includes(run.trainModel)) {
+        round(-w * 0.25, -h * 0.31, w * 0.5, h * 0.63, w * 0.23, playerColor, '#273c41', 1.3);
+        circle(0, -h * 0.21, w * 0.15, '#243944', '#d9b97b', 1.5);
+        round(-w * 0.42, h * 0.17, w * 0.84, h * 0.24, w * 0.14, '#fff0cc');
+      }
     }
     ctx.restore();
   }
@@ -587,17 +604,21 @@ export function createCanvasRenderer(canvas) {
     const t = opponent(run, part);
     if (!t) return;
     for (let j = 0; j <= t.cars; j++) {
-      const z = t.d + j * 3.2,
+      const ghost = run.ghostWrecks?.[i],
+        pose = ghost
+          ? ghostWreckPose(run.time - ghost.time, ghost.direction, j, reduced.matches)
+          : null,
+        z = (ghost?.trafficD ?? t.d) + j * 3.2,
         pos = incomingPose(run, part, z),
         [x, y] = pt(pos.x, z);
       if (y < -75 || y > H + 75) continue;
       const dx = (incomingPose(run, part, z + 0.12).x - incomingPose(run, part, z - 0.12).x) * sx;
       engine(
-        x,
-        y,
+        x + (pose?.x ?? 0) * sx,
+        y + (pose?.z ?? 0) * sy,
         Math.max(12, sx * 1.5),
         Math.max(20, sy * 3.3),
-        Math.PI + Math.atan2(dx, 0.24 * sy),
+        Math.PI + Math.atan2(dx, 0.24 * sy) + (pose?.yaw ?? 0),
         true,
         j > 0,
       );
@@ -647,14 +668,18 @@ export function createCanvasRenderer(canvas) {
         '#efcd83',
         Math.max(1, scale * 0.055),
       );
-    const gate = crossing(part, run.time),
+    const ghost = run.ghostWrecks?.[i],
+      pose = ghost
+        ? ghostWreckPose(run.time - ghost.time, ghost.direction, 0, reduced.matches)
+        : null,
+      gate = crossing(part, ghost?.time ?? run.time),
       direction = Math.sin(gate.phase * Math.PI * 2) > 0 ? -Math.PI / 2 : Math.PI / 2;
     engine(
-      x + gate.position * sx,
-      y,
+      x + (gate.position + (pose?.x ?? 0)) * sx,
+      y + (pose?.z ?? 0) * sy,
       Math.max(11, sx * 0.93),
       Math.max(15, sx * 2.4),
-      direction,
+      direction + (pose?.yaw ?? 0),
       true,
     );
   }
@@ -816,12 +841,17 @@ export function createCanvasRenderer(canvas) {
     engine(x, y, w, h, angle(run.d) + (wPose?.engine.yaw ?? 0), false);
   }
   function crashEffects() {
-    if (!run.dead || !run.crash) return;
-    crashSpecs ??= crashParticles(run.seed + run.crash.index * 71, reduced.matches);
-    const c = run.crash,
-      [x, y] = pt(c.impactX, c.impactZ);
+    const c = run.dead ? run.crash : run.ghostImpact;
+    if (!c) return;
+    const age = run.dead ? wreckAge : run.time - c.time;
+    if (age > 1.3) return;
+    if (crashKey !== c) {
+      crashKey = c;
+      crashSpecs = crashParticles(run.seed + c.index * 71, reduced.matches);
+    }
+    const [x, y] = pt(c.impactX, c.impactZ);
     for (const p of crashSpecs) {
-      const q = particlePose(p, wreckAge);
+      const q = particlePose(p, age);
       if (!q) continue;
       ctx.globalAlpha = q.alpha;
       const px = x + q.x * sx,

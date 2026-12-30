@@ -1,6 +1,6 @@
-import { choose, createRun, step } from './simulation.mjs';
+import { choose, createRun, step, distanceMeters } from './simulation.mjs';
 
-export const REPLAY_VERSION = 1;
+export const REPLAY_VERSION = 2;
 export const MAX_REPLAY_EVENTS = 100000;
 export const MAX_REPLAY_SECONDS = 900;
 
@@ -23,8 +23,14 @@ export function createReplayRecorder(seed, invincible) {
       events.push(delta);
     },
     complete(run) {
-      if (!eligible || !run.dead || run.invincible || run.score <= 0) return null;
-      return { version: REPLAY_VERSION, seed, events: [...events], score: run.score };
+      if (!eligible || !run.dead || run.invincible || distanceMeters(run) <= 0) return null;
+      return {
+        version: REPLAY_VERSION,
+        seed,
+        events: [...events],
+        score: run.score,
+        distance: distanceMeters(run),
+      };
     },
   };
 }
@@ -32,12 +38,15 @@ export function createReplayRecorder(seed, invincible) {
 export function verifyReplay(proof) {
   if (
     !proof ||
-    proof.version !== REPLAY_VERSION ||
+    ![1, REPLAY_VERSION].includes(proof.version) ||
     !Number.isInteger(proof.seed) ||
     proof.seed < 0 ||
     proof.seed > 0xffffffff ||
     !Number.isInteger(proof.score) ||
-    proof.score <= 0 ||
+    proof.score < 0 ||
+    (proof.version === 1 && proof.score === 0) ||
+    (proof.version === REPLAY_VERSION &&
+      (!Number.isSafeInteger(proof.distance) || proof.distance <= 0)) ||
     !Array.isArray(proof.events) ||
     proof.events.length === 0 ||
     proof.events.length > MAX_REPLAY_EVENTS
@@ -59,5 +68,8 @@ export function verifyReplay(proof) {
     run.events.length = 0;
   }
   if (!run.dead || run.score !== proof.score) return null;
-  return { score: run.score, stage: run.stage + 1 };
+  const distance = distanceMeters(run);
+  if (distance <= 0 || (proof.version === REPLAY_VERSION && proof.distance !== distance))
+    return null;
+  return { score: run.score, stage: run.stage + 1, distance };
 }

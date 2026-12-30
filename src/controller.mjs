@@ -8,12 +8,14 @@ import {
   trainX,
   step,
   opponent,
+  distanceMeters,
 } from './simulation.mjs';
 import { createCanvasRenderer } from './renderer.mjs';
 import { createSound } from './sound.mjs';
 import { CRASH_DURATION } from './crash.mjs';
-import { RECORD_DURATION, recordUpdate, celebrationStep } from './record.mjs';
+import { RECORD_DURATION, celebrationStep } from './record.mjs';
 import { createReplayRecorder } from './replay.mjs';
+import { readGarage, saveGarage, earnPoints, chooseTrain } from './shop.mjs';
 const read = (key, fallback) => {
   try {
     return localStorage.getItem(key) ?? fallback;
@@ -37,8 +39,12 @@ export const initialSnapshot = {
   mode: 'ready',
   invincible: false,
   completedReplay: null,
-  score: 0,
-  best: 0,
+  points: 0,
+  distance: 0,
+  garage: { balance: 0, owned: ['golden'], selected: 'golden' },
+  earned: 0,
+  wreckCount: 0,
+  bestDistance: 0,
   stage: 1,
   stageName: 'Forest',
   pace: '1.0×',
@@ -60,10 +66,16 @@ export function createGameController(
   onChange,
   { rendererFactory = createCanvasRenderer, soundFactory = createSound } = {},
 ) {
-  const savedBest = Number(read('switchyard-rail-best', 0));
-  let best = Number.isFinite(savedBest) ? Math.max(0, savedBest) : 0,
+  const savedBest = Number(read('switchyard-distance-best-v1', 0));
+  let best = Number.isSafeInteger(savedBest) ? Math.max(0, savedBest) : 0,
+    persistedBest = best,
+    startingBest = best,
+    recordCelebrated = false,
     sound = read('switchyard-sound', 'on') !== 'off',
     music = read('switchyard-music', 'on') !== 'off';
+  let garage = readGarage(),
+    earned = 0,
+    wreckCount = 0;
   let run = createRun(1),
     mode = 'ready',
     last = 0,
@@ -82,6 +94,7 @@ export function createGameController(
     recordStarted = -1,
     replay = null,
     completedReplay = null;
+  run.trainModel = garage.selected;
   const renderer = rendererFactory(canvas),
     audio = soundFactory(sound, music);
   audio.setMode(mode, document.hidden);
@@ -101,12 +114,20 @@ export function createGameController(
             ? ' · CARGO +2'
             : ' · CLEAR');
     const p = pace(run.speed);
+    if (best !== persistedBest) {
+      write('switchyard-distance-best-v1', best);
+      persistedBest = best;
+    }
     onChange({
       mode,
       invincible: run.invincible,
       completedReplay,
-      score: run.score,
-      best,
+      points: run.score,
+      distance: distanceMeters(run),
+      garage,
+      earned,
+      wreckCount,
+      bestDistance: best,
       stage: run.stage + 1,
       stageName: STAGES[run.stage % STAGES.length],
       pace: p.label,
@@ -140,11 +161,16 @@ export function createGameController(
     finishRecord();
     audio.unlock();
     run = createRun(nextSeed++, { invincible: run.invincible });
+    run.trainModel = garage.selected;
+    earned = 0;
+    wreckCount = 0;
     replay = createReplayRecorder(run.seed, run.invincible);
     completedReplay = null;
     renderer.reset();
     crashStarted = 0;
     record = false;
+    startingBest = best;
+    recordCelebrated = false;
     slowUntil = 0;
     warned = -1;
     toastUntil = 0;
@@ -156,6 +182,9 @@ export function createGameController(
   function menu() {
     finishRecord();
     run = createRun(nextSeed, { invincible: run.invincible });
+    run.trainModel = garage.selected;
+    earned = 0;
+    wreckCount = 0;
     replay = null;
     completedReplay = null;
     renderer.reset();
@@ -170,10 +199,18 @@ export function createGameController(
     const value = CHEAT_CODES.get(String(code).trim().toUpperCase());
     if (value === undefined) return 'Invalid cheat code.';
     run.invincible = value;
-    publish();
+    menu();
     return value
-      ? 'Invincible mode enabled. Personal bests are disabled.'
+      ? 'Invincible mode enabled. Psychedelic wrecks active; ranking and shop rewards disabled.'
       : 'Normal mode restored.';
+  }
+  function purchaseTrain(id) {
+    if (mode !== 'ready') return 'Open the shop from the main menu.';
+    const result = chooseTrain(garage, id);
+    garage = saveGarage(result.garage);
+    run.trainModel = garage.selected;
+    publish();
+    return result.message;
   }
   function action() {
     audio.unlock();
@@ -217,20 +254,22 @@ export function createGameController(
   function burst(count, type) {
     renderer.burst(trainX(run), run.d, count, type, now);
   }
+  function updateDistanceBest() {
+    if (run.invincible) return;
+    const distance = distanceMeters(run);
+    if (distance > best) {
+      best = distance;
+      record = true;
+    }
+  }
   function processEvents() {
     for (const e of run.events) {
       if (e.type === 'switch') cue('switch');
       if (e.type === 'clear') {
         burst(e.timed ? 20 : 10, e.bonus ? 'cargo' : 'clear');
-        const result = run.invincible
-          ? { broke: false, celebrate: false }
-          : recordUpdate(best, record, run.score);
-        if (result.broke) {
-          best = result.best;
-          write('switchyard-rail-best', best);
-          record = true;
-        }
-        if (result.celebrate && !run.dead) {
+        // Celebrate at a safe junction, not in the middle of an incoming-train collision.
+        if (!run.invincible && best > startingBest && !recordCelebrated && !run.dead) {
+          recordCelebrated = true;
           recordStarted = performance.now() / 1000;
           feedback = '';
           toastUntil = 0;
@@ -238,15 +277,15 @@ export function createGameController(
           audio.setMode('celebrating', document.hidden);
           cue('celebrate');
         } else if (e.near) {
-          toast('+0.3 km · CLOSE SWITCH');
+          toast('+3 pts · CLOSE SWITCH');
           cue('risk');
           const next = section(run.seed, run.target);
           if (run.target * LENGTH + next.fork - run.d > run.speed * 1.5) slowUntil = now + 0.45;
         } else if (e.timed) {
-          toast('+0.4 km · TIMED CROSSING');
+          toast('+4 pts · TIMED CROSSING');
           cue('risk');
         } else if (e.bonus) {
-          toast('+0.3 km · BONUS CARGO');
+          toast('+3 pts · BONUS CARGO');
           cue('clear');
         } else cue('clear');
       }
@@ -254,6 +293,12 @@ export function createGameController(
         toast('STAGE ' + (e.level + 1) + ' · ' + e.name.toUpperCase());
         burst(22, 'cargo');
         cue('stage');
+      }
+      if (e.type === 'ghostCrash') {
+        wreckCount++;
+        toast('WRECKED · KEEP GOING');
+        renderer.burst(e.contact.impactX, e.contact.impactZ, 24, 'crash', now);
+        cue('crash', { speed: run.speed, reason: e.reason });
       }
       if (e.type === 'crash') {
         finishRecord();
@@ -296,6 +341,7 @@ export function createGameController(
         warned = p.index;
         cue('horn', { pan: p.hazard * 0.6 });
       }
+      updateDistanceBest();
       if (run.events.length) processEvents();
       if (now >= nextUpdate) {
         publish();
@@ -306,6 +352,8 @@ export function createGameController(
       overAt = now;
       completedReplay = replay?.complete(run) ?? null;
       replay = null;
+      earned = run.invincible ? 0 : run.score;
+      garage = saveGarage(earnPoints(garage, run.score, run.invincible));
       show('over');
     }
     if (toastUntil && now > toastUntil) {
@@ -388,6 +436,7 @@ export function createGameController(
     toggleSound,
     toggleMusic,
     enterCheat,
+    purchaseTrain,
     dispose() {
       if (disposed) return;
       disposed = true;

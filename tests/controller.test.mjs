@@ -15,7 +15,7 @@ function setup(t, { savedBest = '0', hidden = false } = {}) {
 
   const listeners = new Map();
   const frames = new Map();
-  const storage = new Map([['switchyard-rail-best', savedBest]]);
+  const storage = new Map([['switchyard-distance-best-v1', savedBest]]);
   const snapshots = [];
   const audioModes = [];
   let clock = 1000;
@@ -168,10 +168,11 @@ test('an arrow key from the title starts the run on the requested side', (t) => 
 
 test('invalid stored records cannot prevent future personal bests', (t) => {
   const game = setup(t, { savedBest: 'Infinity' });
-  assert.equal(game.state.best, 0);
+  assert.equal(game.state.bestDistance, 0);
   game.key('ArrowRight');
-  for (let frame = 0; frame < 200 && game.state.score === 0; frame++) game.tick(50);
-  assert.equal(game.state.best, 1);
+  for (let frame = 0; frame < 200 && game.state.points === 0; frame++) game.tick(50);
+  assert(game.state.bestDistance > 1);
+  assert.equal(game.state.bestDistance, game.state.distance);
   assert.equal(game.state.celebration, true);
 });
 
@@ -207,13 +208,15 @@ test('ghost cheat is menu-only and never saves a record or triggers a celebratio
   assert.match(game.controller.enterCheat('NORMAL'), /main menu/);
   assert.equal(game.state.invincible, true);
   // Keep the default unsafe left branch and exceed the stored best.
-  for (let frame = 0; frame < 600 && game.state.score <= 1; frame++) game.tick(50);
+  for (let frame = 0; frame < 600 && game.state.points <= 1; frame++) game.tick(50);
   assert.equal(game.state.mode, 'running');
-  assert(game.state.score > 1);
-  assert.equal(game.state.best, 1);
-  assert.equal(game.storage.get('switchyard-rail-best'), '1');
+  assert(game.state.points > 1);
+  assert.equal(game.state.bestDistance, 1);
+  assert.equal(game.storage.get('switchyard-distance-best-v1'), '1');
   assert.equal(game.state.record, false);
   assert.equal(game.state.celebration, false);
+  assert(game.state.wreckCount > 0);
+  assert.equal(game.state.garage.balance, 0);
   game.controller.pause();
   assert.equal(game.state.mode, 'paused');
   game.controller.menu();
@@ -223,7 +226,8 @@ test('ghost cheat is menu-only and never saves a record or triggers a celebratio
   game.controller.start();
   for (let frame = 0; frame < 200 && game.state.mode === 'running'; frame++) game.tick(50);
   assert.equal(game.state.mode, 'crashing');
-  assert.equal(game.state.best, 1);
+  assert(game.state.bestDistance > 1);
+  assert.equal(game.state.points, 0);
 });
 
 test('completed normal runs expose a replay that reproduces the score', async (t) => {
@@ -231,16 +235,39 @@ test('completed normal runs expose a replay that reproduces the score', async (t
   const game = setup(t);
   game.key('ArrowRight');
   for (let frame = 0; frame < 2000 && game.state.mode !== 'over'; frame++) {
-    if (game.state.score > 0 && game.state.kind === 'clear' && game.state.mode === 'running')
+    if (game.state.points > 0 && game.state.kind === 'clear' && game.state.mode === 'running')
       game.controller.action();
     game.tick(50);
   }
   assert.equal(game.state.mode, 'over');
-  assert(game.state.score > 0);
+  assert(game.state.points > 0);
+  assert.equal(game.state.earned, game.state.points);
+  assert.equal(game.state.garage.balance, game.state.points);
+  const balance = game.state.garage.balance;
+  game.tick(1000);
+  assert.equal(game.state.garage.balance, balance);
   assert.deepEqual(verifyReplay(game.state.completedReplay), {
-    score: game.state.score,
+    score: game.state.points,
     stage: game.state.stage,
+    distance: game.state.distance,
   });
   game.controller.menu();
   assert.equal(game.state.completedReplay, null);
+});
+
+test('forward distance increases before points are earned and freezes while paused', (t) => {
+  const game = setup(t);
+  game.controller.start();
+  for (let frame = 0; frame < 10; frame++) game.tick(50);
+  assert(game.state.distance > 0);
+  assert.equal(game.state.points, 0);
+  game.controller.pause();
+  const distance = game.state.distance;
+  for (let frame = 0; frame < 10; frame++) game.tick(50);
+  assert.equal(game.state.distance, distance);
+  assert.equal(game.state.bestDistance, distance);
+  game.controller.menu();
+  assert.equal(game.state.distance, 0);
+  assert.equal(game.state.bestDistance, distance);
+  assert.equal(game.state.garage.balance, 0);
 });

@@ -3,6 +3,10 @@ export const LENGTH = 26,
   CHECK = 14,
   OFFSET = 5.5,
   START = -13;
+// One world unit represents ten metres of forward railway progress.
+export function distanceMeters(run) {
+  return Math.max(0, Math.floor((run.d - START) * 10 + 1e-9));
+}
 export const START_SPEED = 5.8,
   SOFT_SPEED = START_SPEED * 3,
   STAGE_LENGTH = 10;
@@ -134,6 +138,8 @@ export function createRun(seed = 1, { invincible = false } = {}) {
     dead: false,
     reason: '',
     crash: null,
+    ghostWrecks: {},
+    ghostImpact: null,
     switches: 0,
     lastSwitchD: -1e9,
     lateLocks: {},
@@ -189,10 +195,8 @@ export function trainAngle(s) {
   return Math.atan2(trainX(s, s.d + 0.14) - trainX(s, s.d - 0.14), 0.28);
 }
 function crash(s, reason, i, contact = {}) {
-  s.dead = true;
-  s.reason = reason;
   const playerZ = contact.playerZ ?? s.d;
-  s.crash = {
+  const impact = {
     index: i,
     reason,
     playerZ,
@@ -201,9 +205,21 @@ function crash(s, reason, i, contact = {}) {
     impactX: contact.impactX ?? trainX(s, playerZ),
     impactY: contact.impactY ?? trainY(s, playerZ),
     car: contact.car ?? 0,
+    time: s.time,
+    trafficD: contact.trafficD ?? null,
     direction: contact.direction ?? ((s.locks[i] ?? s.selection) < 0 ? -1 : 1),
   };
-  s.events.push({ type: 'crash', reason, index: i, contact: s.crash });
+  if (s.invincible) {
+    if (s.ghostWrecks[i]) return;
+    s.ghostWrecks[i] = impact;
+    s.ghostImpact = impact;
+    s.events.push({ type: 'ghostCrash', reason, index: i, contact: impact });
+    return;
+  }
+  s.dead = true;
+  s.reason = reason;
+  s.crash = impact;
+  s.events.push({ type: 'crash', reason, index: i, contact: impact });
 }
 function advance(s, delta) {
   const prior = s.d,
@@ -228,9 +244,11 @@ function advance(s, delta) {
   s.time = oldTime + delta;
   // Check the same engine and wagon positions rendered on the railway.
   // Small distance substeps prevent high-speed tunnelling through a train.
-  // Ghost runs deliberately phase through trains without ending the run.
+  // Ghost runs derail incoming trains without ending the run.
   const index = Math.floor(s.d / LENGTH);
-  for (let i = Math.max(0, index - 1); !s.invincible && i <= index + 1; i++) {
+  if (s.invincible) delete s.ghostWrecks[index - 4];
+  for (let i = Math.max(0, index - 1); i <= index + 1; i++) {
+    if (s.invincible && s.ghostWrecks[i]) continue;
     const p = section(s.seed, i),
       t = opponent(s, p);
     if (!t || Math.abs(t.d - s.d) > 14) continue;
@@ -248,11 +266,14 @@ function advance(s, delta) {
             impactX: (px + pos.x) / 2,
             impactY: (py + pos.y) / 2,
             car: j,
+            trafficD: t.d,
             direction: px === pos.x ? p.hazard || 1 : Math.sign(px - pos.x),
           });
-          return;
+          if (!s.invincible) return;
+          break;
         }
       }
+      if (s.invincible && s.ghostWrecks[i]) break;
     }
   }
   for (let i = Math.max(0, Math.floor(prior / LENGTH)); i <= Math.floor(next / LENGTH); i++) {
@@ -262,11 +283,16 @@ function advance(s, delta) {
       const chosen = s.locks[i] ?? s.selection,
         arrival = oldTime + (check - prior) / s.speed;
       const timed = p.risk === chosen;
-      if (!s.invincible && (p.hazard === chosen || (timed && crossing(p, arrival).blocked))) {
-        s.d = check - 0.02;
-        s.time = arrival;
-        crash(s, timed ? 'Crossing train' : 'Oncoming train', i);
-        return;
+      if (p.hazard === chosen || (timed && crossing(p, arrival).blocked)) {
+        if (!s.invincible) {
+          s.d = check - 0.02;
+          s.time = arrival;
+          crash(s, timed ? 'Crossing train' : 'Oncoming train', i);
+          return;
+        }
+        crash(s, timed ? 'Crossing train' : 'Oncoming train', i, {
+          trafficD: timed ? null : opponent(s, p)?.d,
+        });
       }
       s.lastPass = i;
       const near = !!p.hazard && !!s.lateLocks[i],

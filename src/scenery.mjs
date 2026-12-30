@@ -69,6 +69,22 @@ export const DISTRICTS = [
     exposure: 1.2,
   },
 ];
+export const GHOST_DISTRICT = {
+  sky: '#490c38',
+  fog: '#631237',
+  earth: '#591a32',
+  edge: '#2e132c',
+  grass: ['#b62847', '#732a62', '#d34562'],
+  tree: ['#531342', '#9d2054', '#a5317d'],
+  rock: '#683652',
+  water: '#ae174e',
+  sun: '#ff405c',
+  ambient: '#f0a2e5',
+  ground: '#d51845',
+  key: 2.9,
+  fill: 1.45,
+  exposure: 1.05,
+};
 const geo = {
   box: new THREE.BoxGeometry(1, 1, 1),
   cone: new THREE.ConeGeometry(1, 1, 7),
@@ -236,9 +252,9 @@ function tower(b, x, z, h, r, k) {
   const neon = k % 2 ? '#9c9cf0' : '#79cde9';
   b.box(neon, x, h - 0.18, z + d * 0.51, w * 0.88, 0.065, 0.06, 0, 0, 0, true);
 }
-export function buildScenery(group, index, p, seed = 1) {
+export function buildScenery(group, index, p, seed = 1, ghost = false) {
   const theme = p?.stage.theme ?? 0,
-    pal = DISTRICTS[theme],
+    pal = ghost ? GHOST_DISTRICT : DISTRICTS[theme],
     r = rng(index, seed);
   const bridge = theme === 2 || (theme === 0 && index >= 4 && index % 5 === 4),
     b = batch();

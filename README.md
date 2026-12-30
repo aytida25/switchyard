@@ -36,7 +36,7 @@ The game runs entirely in the browser. High scores and preferences use local sto
 
 ## Controls and scoring
 
-Choose Tap or Swipe for mobile in Settings. Swipe left or right selects a branch; Tap toggles it. On PC, click, press Space, or use the arrow keys. During play, the left HUD shows the level and pace, the centre shows the kilometre score, and the right shows camera and pause. One existing score point is displayed as 0.1 km; stored rankings and replay verification are unchanged. Sound effects and music can be adjusted in Pause.
+Choose Tap or Swipe for mobile in Settings. Swipe left or right selects a branch; Tap toggles it. On PC, click, press Space, or use the arrow keys. During play, the left HUD shows the level and pace, the centre shows distance in km, the distance best, and earned points, and the right shows camera and pause. A world unit equals ten metres of forward distance. Distance is independent of junction and bonus points. Historical point rankings are preserved; the new distance leaderboard starts with verified new submissions. Sound effects and music can be adjusted in Pause.
 
 ## Versions
 
@@ -73,3 +73,7 @@ lost when browser data is cleared.
 When rules change, update `supabase/functions/_shared/simulation.mjs` and
 `supabase/functions/_shared/replay.mjs` from the matching `src/` files and
 increment the replay version for incompatible changes. Unit tests detect drift.
+
+### Garage and Ghost Train
+
+Complete normal runs to earn a separate wallet balance equal to your collected points. Spend wallet points on cosmetic locomotives in Train shop; the balance, purchases and equipped train persist in local browser storage on that device. Rankings and personal bests are not spent. Ghost Train runs earn no wallet points, and existing personal bests are not retroactively credited. Five taps on the logo reveal Cheat codes; GHOSTTRAIN enables a crimson psychedelic railway with non-fatal wrecks and returns to the menu. NORMAL restores regular play.

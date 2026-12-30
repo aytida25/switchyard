@@ -2,8 +2,10 @@ import React from 'react';
 import { useSwitchyard } from './useSwitchyard.js';
 import { Leaderboard, ScoreSubmission } from './Leaderboard.jsx';
 import { ProfileButton, ProfileEditor } from './Profile.jsx';
-import { formatKm, readProfile, storeProfile } from './profile.mjs';
+import { readProfile, storeProfile } from './profile.mjs';
 import { leaderboardConfigured, syncProfile } from './leaderboardClient.mjs';
+import { Shop } from './Shop.jsx';
+import { formatDistance, formatPoints, trainFor } from './shop.mjs';
 import { readControls, saveControls, swipeDirection } from './controls.mjs';
 
 function Icon({ children, size = 20 }) {
@@ -103,13 +105,18 @@ function Hud({ state, pause, toggleCamera, cinematic, rendererMode }) {
         </div>
         <div className="stats">
           <div className="stat">
-            <span>{state.invincible ? 'INVINCIBLE' : 'SCORE'}</span>
-            <strong>{formatKm(state.score)}</strong>
+            <span>{state.invincible ? 'INVINCIBLE · DISTANCE' : 'DISTANCE'}</span>
+            <strong>{formatDistance(state.distance)}</strong>
           </div>
           <div className="stat best">
             <span>{state.invincible ? 'BEST · LOCKED' : 'BEST'}</span>
-            <strong>{formatKm(state.best)}</strong>
+            <strong>{formatDistance(state.bestDistance)}</strong>
           </div>
+          <div className="stat run-points">
+            <span>{state.invincible ? 'PRACTICE POINTS' : 'POINTS'}</span>
+            <strong>{formatPoints(state.points)}</strong>
+          </div>
+          {state.invincible && <small className="wreck-counter">{state.wreckCount} WRECKS</small>}
         </div>
         <div className="tools">
           {rendererMode === '3D' && (
@@ -230,11 +237,13 @@ function StartMenu({
   toggleSound,
   toggleMusic,
   enterCheat,
+  purchaseTrain,
   profile,
   setProfile,
   controls,
   setControls,
 }) {
+  const [shop, setShop] = React.useState(false);
   const [showProfile, setShowProfile] = React.useState(false);
   const [settings, setSettings] = React.useState(false);
   const [help, setHelp] = React.useState(false);
@@ -250,6 +259,7 @@ function StartMenu({
       taps.current = { count: 0, started: now };
     if (++taps.current.count >= 5) {
       taps.current = { count: 0, started: now };
+      setShop(false);
       setHelp(false);
       setLeaderboard(false);
       setShowProfile(false);
@@ -264,7 +274,7 @@ function StartMenu({
       <div className="menu-vignette" aria-hidden="true" />
       <div
         className="menu-panel"
-        data-menu-subview={showProfile || settings || help || leaderboard || cheats}
+        data-menu-subview={showProfile || settings || help || leaderboard || cheats || shop}
       >
         <div className="menu-heading">
           <button className="menu-mark" aria-label="Switchyard logo" onClick={revealCheats}>
@@ -275,7 +285,9 @@ function StartMenu({
           Switch<span>yard</span>
           <i>.</i>
         </h1>
-        {showProfile ? (
+        {shop ? (
+          <Shop garage={state.garage} purchaseTrain={purchaseTrain} back={() => setShop(false)} />
+        ) : showProfile ? (
           <ProfileEditor
             profile={profile}
             onSave={(updated) => {
@@ -304,7 +316,12 @@ function StartMenu({
             aria-label="Cheat codes"
             onSubmit={(e) => {
               e.preventDefault();
-              setMessage(enterCheat(code) ?? 'Game is loading. Try again.');
+              const result = enterCheat(code) ?? 'Game is loading. Try again.';
+              setMessage(result);
+              if (/^(Invincible mode enabled|Normal mode restored)/.test(result)) {
+                setCheats(false);
+                setCode('');
+              }
             }}
           >
             <h2>Cheat codes</h2>
@@ -346,7 +363,7 @@ function StartMenu({
                 <i className="rule-dot danger" /> Incoming train
               </div>
               <div>
-                <i className="rule-dot timed" /> Amber crossing · time it for +0.4 km
+                <i className="rule-dot timed" /> Amber crossing · time it for +4 pts
               </div>
             </div>
             <button className="menu-back" autoFocus onClick={() => setHelp(false)}>
@@ -358,10 +375,29 @@ function StartMenu({
           </div>
         ) : (
           <>
+            {message && (
+              <p className="cheat-notice" role="status">
+                {message}
+              </p>
+            )}
             <ProfileButton profile={profile} onClick={() => setShowProfile(true)} />
+            <button className="garage-link" onClick={() => setShop(true)} aria-label="Train shop">
+              <span
+                className="garage-color"
+                style={{ '--train-color': trainFor(state.garage.selected).color }}
+                aria-hidden="true"
+              >
+                <RailMark />
+              </span>
+              <span>
+                <small>Train shop</small>
+                <strong>{trainFor(state.garage.selected).name}</strong>
+              </span>
+              <b>{formatPoints(state.garage.balance)}</b>
+            </button>
             <div className="menu-record">
-              <span>{state.invincible ? 'INVINCIBLE · BEST LOCKED' : 'PERSONAL BEST'}</span>
-              <strong>{formatKm(state.best)}</strong>
+              <span>{state.invincible ? 'INVINCIBLE · BEST LOCKED' : 'BEST DISTANCE'}</span>
+              <strong>{formatDistance(state.bestDistance)}</strong>
             </div>
             <button className="menu-play" autoFocus onClick={onPlay}>
               <span>Play</span>
@@ -438,17 +474,21 @@ function GameOver({ state, start, menu, profile }) {
         <h2 id="game-over-title">{state.reason}</h2>
         <div className="final-stats">
           <div>
-            <span>SCORE</span>
-            <strong>{formatKm(state.score)}</strong>
+            <span>DISTANCE</span>
+            <strong>{formatDistance(state.distance)}</strong>
           </div>
           <div>
             <span>BEST</span>
-            <strong>{formatKm(state.best)}</strong>
+            <strong>{formatDistance(state.bestDistance)}</strong>
           </div>
         </div>
         <p className="run-detail">
           STAGE {state.stage} · {state.risky} TIMED {state.risky === 1 ? 'PASS' : 'PASSES'}
         </p>
+        <div className="wallet-earned">
+          <strong>{formatPoints(state.points)}</strong> earned this run
+          {state.earned > 0 ? ' · added to your shop balance' : ''}
+        </div>
         <ScoreSubmission state={state} profile={profile} />
         <button className="primary" autoFocus onClick={start}>
           Play again
@@ -475,6 +515,7 @@ export default function App() {
     rendererMode,
     toggleCamera,
     enterCheat,
+    purchaseTrain,
   } = useSwitchyard();
   const [profile, setProfile] = React.useState(readProfile);
   React.useEffect(() => {
@@ -530,6 +571,8 @@ export default function App() {
       data-renderer={rendererMode}
       data-next-side={state.nextSide}
       data-control-mode={controls}
+      data-train-model={state.garage.selected}
+      data-wreck-count={state.wreckCount}
       aria-label="Switchyard endless railway arcade game"
     >
       <canvas
@@ -565,6 +608,7 @@ export default function App() {
           toggleSound={toggleSound}
           toggleMusic={toggleMusic}
           enterCheat={enterCheat}
+          purchaseTrain={purchaseTrain}
           profile={profile}
           setProfile={setProfile}
           controls={controls}
@@ -591,7 +635,7 @@ export default function App() {
           </div>
           <div>
             <span>NEW PERSONAL BEST</span>
-            <strong>{formatKm(state.best)}</strong>
+            <strong>{formatDistance(state.bestDistance)}</strong>
           </div>
           <div className="record-whistle" aria-hidden="true">
             CHOO

@@ -11,11 +11,17 @@ import {
   incomingPose,
 } from './simulation.mjs';
 import { cameraPlan } from './camera.mjs';
-import { crashPose, crashParticles, particlePose, CRASH_DURATION } from './crash.mjs';
+import {
+  crashPose,
+  crashParticles,
+  particlePose,
+  CRASH_DURATION,
+  ghostWreckPose,
+} from './crash.mjs';
 import { recordCamera, recordParticles } from './record.mjs';
 import { createTrainModel, animateTrainModel, TRAFFIC_MODELS } from './trainModels.mjs';
 
-import { buildScenery, DISTRICTS as PALETTES } from './scenery.mjs';
+import { buildScenery, DISTRICTS as PALETTES, GHOST_DISTRICT } from './scenery.mjs';
 const noise = (i, j = 0, k = 0) => {
   const n = Math.sin(i * 127.13 + j * 311.77 + k * 74.21) * 43758.5453;
   return n - Math.floor(n);
@@ -294,12 +300,12 @@ function batchStatic(group) {
     group.add(inst);
   }
 }
-function makeSection(index, seed) {
+function makeSection(index, seed, ghost = false) {
   const p = section(seed, index),
     group = new THREE.Group(),
     owned = [],
     extra = [];
-  buildScenery(group, index, p, seed);
+  buildScenery(group, index, p, seed, ghost);
   const highlights = tracks(group, p, owned);
   let crossingTrain = null,
     forecast = null,
@@ -450,7 +456,8 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
       return group;
     }
 
-    const train = castTrain(createTrainModel()),
+    let trainKind = 'golden',
+      train = castTrain(createTrainModel()),
       wagon = castTrain(createTrainModel('golden', { car: true }));
     scene.add(train, wagon);
     const shadowMaterial = new THREE.MeshBasicMaterial({
@@ -472,6 +479,7 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
     const chunks = new Map(),
       incoming = new Map();
     let seed = null,
+      ghostTheme = false,
       aspect = 1,
       first = true;
     const look = new THREE.Vector3(),
@@ -522,7 +530,8 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
       return mesh;
     });
     const crashTemp = new THREE.Object3D();
-    let crashSpecs = null;
+    let crashSpecs = null,
+      crashKey = null;
     const recordMats = [
       new THREE.MeshBasicMaterial({ color: '#fff', toneMapped: false }),
       new THREE.MeshBasicMaterial({
@@ -589,10 +598,14 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
         mesh.count = 0;
         mesh.visible = false;
       }
-      if (!run.crash || !run.dead) return;
-      crashSpecs ??= crashParticles(run.seed + run.crash.index * 71, motionQuery.matches);
-      const c = run.crash,
-        t = Math.min(age, CRASH_DURATION);
+      const c = run.dead ? run.crash : run.ghostImpact;
+      if (!c) return;
+      const t = run.dead ? Math.min(age, CRASH_DURATION) : run.time - c.time;
+      if (t > CRASH_DURATION) return;
+      if (crashKey !== c) {
+        crashKey = c;
+        crashSpecs = crashParticles(run.seed + c.index * 71, motionQuery.matches);
+      }
       const totals = [0, 0, 0];
       for (const p of crashSpecs) {
         const pose = particlePose(p, t);
@@ -652,6 +665,7 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
       first = true;
       wasReady = null;
       crashSpecs = null;
+      crashKey = null;
       decorativeTime = 0;
       for (const mesh of [...crashMeshes, ...recordMeshes]) {
         mesh.count = 0;
@@ -663,9 +677,19 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
     function draw(run, mode, time, dt, crashAge = 0, recordAge = -1) {
       if (disposed) return;
       if (mode !== 'paused') decorativeTime += Math.max(0, dt);
-      if (seed !== run.seed) {
+      if ((run.trainModel ?? 'golden') !== trainKind) {
+        scene.remove(train, wagon);
+        trainKind = run.trainModel ?? 'golden';
+        train = castTrain(createTrainModel(trainKind));
+        wagon = castTrain(createTrainModel(trainKind, { car: true }));
+        scene.add(train, wagon);
+        trackResources(train);
+        trackResources(wagon);
+      }
+      if (seed !== run.seed || ghostTheme !== run.invincible) {
         clearChunks();
         seed = run.seed;
+        ghostTheme = run.invincible;
         first = true;
       }
       const base = Math.floor(run.d / LENGTH),
@@ -681,7 +705,7 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
             : null;
       for (let i = base - 1; i <= base + 4; i++) {
         if (!chunks.has(i)) {
-          const c = makeSection(i, seed);
+          const c = makeSection(i, seed, ghostTheme);
           if (c.crossingTrain) castTrain(c.crossingTrain);
           chunks.set(i, c);
           scene.add(c.group);
@@ -700,7 +724,8 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
           const chosen = i === run.target ? run.selection : i === base ? run.locks[i] : 0;
           for (const s of [-1, 1]) c.highlights[s].visible = chosen === s;
           if (c.crossingTrain) {
-            const { position } = crossing(c.p, run.time);
+            const ghost = run.ghostWrecks?.[i];
+            const { position } = crossing(c.p, ghost?.time ?? run.time);
             c.crossingTrain.position.x = railX(c.p.check, c.p.risk, c.p) + position;
             animateTrainModel(
               c.crossingTrain,
@@ -718,10 +743,15 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
               c.crossingTrain.position.z = -c.p.check;
               c.crossingTrain.rotation.set(0, Math.PI / 2, 0);
             }
+            if (ghost)
+              applyWreck(
+                c.crossingTrain,
+                ghostWreckPose(run.time - ghost.time, ghost.direction, 0, motionQuery.matches),
+              );
             const delta = Math.max(0, i * LENGTH + c.p.check - run.d) / run.speed;
             c.forecast.update(crossing(c.p, run.time + delta).phase);
             c.forecast.sprite.visible =
-              !run.dead && (i === run.target || (i === base && run.lastPass < i));
+              !run.dead && !ghost && (i === run.target || (i === base && run.lastPass < i));
           }
           if (c.cargo) {
             const t = motionQuery.matches ? 0 : decorativeTime;
@@ -738,7 +768,9 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
         const p = section(run.seed, i),
           t = opponent(run, p);
         if (!t) continue;
-        if (t.d - run.d > 126 || t.d + 3.2 * t.cars - run.d < -35) continue;
+        const ghost = run.ghostWrecks?.[i];
+        const trafficD = ghost?.trafficD ?? t.d;
+        if (trafficD - run.d > 126 || trafficD + 3.2 * t.cars - run.d < -35) continue;
         active.add(i);
         if (!incoming.has(i)) {
           const model = makeIncoming(p);
@@ -749,7 +781,7 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
         }
         const model = incoming.get(i);
         model.parts.forEach((obj, j) => {
-          const d = t.d + 3.2 * j,
+          const d = trafficD + 3.2 * j,
             here = incomingPose(run, p, d),
             before = incomingPose(run, p, d - 0.12),
             after = incomingPose(run, p, d + 0.12);
@@ -758,7 +790,12 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
             pitch = Math.atan2(after.y - before.y, Math.hypot(0.24, after.x - before.x));
           obj.position.set(here.x, here.y + 0.22, run.d - d);
           obj.rotation.set(-pitch, Math.PI + yaw, 0, 'YXZ');
-          animateTrainModel(obj, -d, run.time, !motionQuery.matches && !run.dead);
+          animateTrainModel(obj, -d, run.time, !motionQuery.matches && !run.dead && !ghost);
+          if (ghost)
+            applyWreck(
+              obj,
+              ghostWreckPose(run.time - ghost.time, ghost.direction, j, motionQuery.matches),
+            );
           if (
             wreck &&
             run.crash.reason === 'Oncoming train' &&
@@ -869,7 +906,10 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
       camera.lookAt(look);
       camera.fov = first ? plan.fov : THREE.MathUtils.lerp(camera.fov, plan.fov, alpha);
       camera.updateProjectionMatrix();
-      const pal = PALETTES[run.stage % 4],
+      const pulse = motionQuery.matches ? 0 : (1 + Math.sin(decorativeTime * 0.4)) / 2,
+        pal = run.invincible
+          ? { ...GHOST_DISTRICT, fill: 1.25 + pulse * 0.35 }
+          : PALETTES[run.stage % 4],
         blend = first ? 1 : 1 - Math.exp(-Math.max(0, dt) * 0.78);
       scene.background.lerp(targetColor.set(pal.sky), blend);
       scene.fog.color.lerp(targetColor.set(pal.fog), blend);
