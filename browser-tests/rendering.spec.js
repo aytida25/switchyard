@@ -35,7 +35,7 @@ test('context loss releases the 3D canvas and keeps the run playable in 2D', asy
   await expect(page.locator('.world-canvas')).toHaveCount(0);
   await expect(game).toHaveClass('running');
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('.switch-button')).toHaveAttribute('aria-label', /^Switch track: LEFT/);
+  await expect(page.locator('#game')).toHaveAttribute('data-next-side', /^LEFT/);
   await page.getByRole('button', { name: 'Pause game' }).click();
   await expect(game).toHaveClass('paused');
   expect(errors).toEqual([]);

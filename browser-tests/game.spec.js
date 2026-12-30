@@ -14,10 +14,7 @@ test('3D game runs in desktop Chromium and controls respond', async ({ page }) =
   await page.screenshot({ path: 'test-results/desktop-menu.png' });
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.switch-button')).toHaveAttribute(
-    'aria-label',
-    /^Switch track: RIGHT/,
-  );
+  await expect(page.locator('#game')).toHaveAttribute('data-next-side', /^RIGHT/);
   await expect(page.getByText('NEXT SWITCH', { exact: true })).toHaveCount(0);
   await expect(page.locator('.tutorial, .risk-hint, .switch-button small')).toHaveCount(0);
   await page.getByRole('button', { name: 'Camera: dynamic. Change camera mode' }).click();
@@ -35,7 +32,7 @@ test('3D game runs in desktop Chromium and controls respond', async ({ page }) =
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await expect(page.locator('#game')).toHaveClass('running');
   // The first junction is always right-safe. Let the train clear it.
-  await expect(page.locator('.stat').first().locator('strong')).not.toHaveText('0', {
+  await expect(page.locator('.stat').first().locator('strong')).not.toHaveText('0.0 km', {
     timeout: 65000,
   });
   await expect(page.locator('#game')).toHaveAttribute('data-celebrating', 'yes');
@@ -51,13 +48,16 @@ test('mobile touch controls and layout', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#game')).toHaveAttribute('data-renderer', '3D');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await page.locator('.switch-button').click();
-  await expect(page.locator('.switch-button')).toHaveAttribute(
-    'aria-label',
-    /^Switch track: RIGHT/,
-  );
+  await page.locator('#track').click({ position: { x: 195, y: 500 } });
+  await expect(page.locator('#game')).toHaveAttribute('data-next-side', /^RIGHT/);
   await page.screenshot({ path: 'test-results/mobile-play.png' });
-  const bounds = await page.locator('.switch-button').boundingBox();
+  await expect(page.locator('.switch-button')).toHaveCount(0);
+  const bounds = await page.locator('.stats').boundingBox();
+  const level = await page.locator('#pace').boundingBox();
+  const tools = await page.locator('.tools').boundingBox();
+  expect(Math.abs(bounds.x + bounds.width / 2 - 195)).toBeLessThan(2);
+  expect(level.x + level.width).toBeLessThanOrEqual(bounds.x);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(tools.x);
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(844);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(844);
 });
@@ -85,12 +85,14 @@ test('title screen controls and small-screen layout', async ({ page }) => {
   await page.getByRole('button', { name: 'How to play' }).click();
   await expect(page.getByRole('heading', { name: 'How to play' })).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Mute sound' }).click();
   await expect(page.getByRole('button', { name: 'Enable sound' })).toBeVisible();
   await page.getByRole('button', { name: 'Camera: dynamic. Change camera mode' }).click();
   await expect(
     page.getByRole('button', { name: 'Camera: cinematic. Change camera mode' }),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
   await page.screenshot({ path: 'test-results/mobile-title.png' });
   for (const button of await menu.getByRole('button').all()) {
     const rect = await button.boundingBox();
@@ -140,14 +142,19 @@ test('music and rail audio are audible, independently muteable and remembered', 
       return Math.max(...samples.map(Math.abs));
     });
   await expect.poll(peak, { timeout: 5000 }).toBeGreaterThan(0.004);
-  await page.getByRole('button', { name: 'Mute sound' }).click();
-  await expect(page.getByRole('button', { name: 'Enable sound' })).toBeVisible();
+  async function setAudio(name) {
+    await page.getByRole('button', { name: 'Pause game' }).click();
+    await page.getByRole('button', { name, exact: true }).click();
+    await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  }
+  await setAudio('Mute sound');
   await expect.poll(peak, { timeout: 5000 }).toBeGreaterThan(0.002);
-  await page.getByRole('button', { name: 'Mute music' }).click();
+  await setAudio('Mute music');
   await expect.poll(peak, { timeout: 5000 }).toBeLessThan(0.001);
-  await page.getByRole('button', { name: 'Enable sound' }).click();
+  await setAudio('Enable sound');
   await expect.poll(peak, { timeout: 5000 }).toBeGreaterThan(0.002);
   await page.reload();
+  await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('button', { name: 'Enable music' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mute sound' })).toBeVisible();
 });
@@ -216,7 +223,7 @@ test('collision plays a cinematic crash before game over and restarts cleanly', 
   expect(result.elapsed).toBeGreaterThanOrEqual(500);
   expect(result.cueToOver).toBeGreaterThanOrEqual(1150);
   expect(result.sweeps).toBeGreaterThanOrEqual(5);
-  await expect(page.locator('.stat').first().locator('strong')).toHaveText('0');
+  await expect(page.locator('.stat').first().locator('strong')).toHaveText('0.0 km');
   await expect(page.getByText('Space also restarts the run.', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Play again', exact: true }).click();
   await expect(game).toHaveClass('running');
@@ -274,7 +281,7 @@ test('personal best ties do not celebrate, double whistle fires once, later reco
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   const game = page.locator('#game'),
     score = page.locator('.stat').first().locator('strong'),
-    switchControl = page.locator('.switch-button');
+    switchControl = page.locator('#game');
   const advanceUntil = async (check) => {
     await expect
       .poll(
@@ -287,10 +294,10 @@ test('personal best ties do not celebrate, double whistle fires once, later reco
       .toBe(true);
   };
   await page.keyboard.press('ArrowRight');
-  await advanceUntil(async () => (await score.textContent()) === '1');
+  await advanceUntil(async () => (await score.textContent()) === '0.1 km');
   await expect(game).toHaveAttribute('data-celebrating', 'no');
   // The next junction should always be taken along the safe side.
-  if ((await switchControl.getAttribute('aria-label')).includes('ONCOMING'))
+  if ((await switchControl.getAttribute('data-next-side')).includes('ONCOMING'))
     await page.keyboard.press('Space');
   await advanceUntil(async () => (await game.getAttribute('data-celebrating')) === 'yes');
   await expect(page.getByRole('status')).toContainText('NEW PERSONAL BEST');
@@ -301,7 +308,7 @@ test('personal best ties do not celebrate, double whistle fires once, later reco
     .toBeGreaterThanOrEqual(6);
   await advanceUntil(async () => (await game.getAttribute('data-celebrating')) === 'no');
   await expect(game).toHaveClass('running');
-  if ((await switchControl.getAttribute('aria-label')).includes('ONCOMING'))
+  if ((await switchControl.getAttribute('data-next-side')).includes('ONCOMING'))
     await page.keyboard.press('Space');
   await advanceUntil(() =>
     page.evaluate(
@@ -329,14 +336,13 @@ test('keyboard controls work after settings changes and pause focuses its dialog
     canvas.hidden = true;
   });
   await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.getByRole('button', { name: 'Pause game' }).click();
   await page.getByRole('button', { name: 'Mute sound', exact: true }).click();
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.switch-button')).toHaveAttribute(
-    'aria-label',
-    /^Switch track: RIGHT/,
-  );
+  await expect(page.locator('#game')).toHaveAttribute('data-next-side', /^RIGHT/);
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('.switch-button')).toHaveAttribute('aria-label', /^Switch track: LEFT/);
+  await expect(page.locator('#game')).toHaveAttribute('data-next-side', /^LEFT/);
   await page.keyboard.press('Escape');
   const dialog = page.getByRole('dialog', { name: 'Paused' });
   await expect(dialog).toBeVisible();
@@ -388,7 +394,7 @@ test('hidden cheat menu works on mobile and invincible runs do not save highscor
   await expect(page.getByText('BEST · LOCKED', { exact: true })).toBeVisible();
   await page.clock.runFor(6500);
   await expect(game).toHaveClass('running');
-  await expect(page.locator('.stat').first().locator('strong')).not.toHaveText('0');
+  await expect(page.locator('.stat').first().locator('strong')).not.toHaveText('0.0 km');
   await expect(game).toHaveAttribute('data-celebrating', 'no');
   expect(await page.evaluate(() => localStorage.getItem('switchyard-rail-best'))).toBe('0');
   await page.getByRole('button', { name: 'Pause game' }).click();
@@ -407,4 +413,70 @@ test('leaderboard remains usable when no backend is configured', async ({ page }
   await expect(page.getByRole('heading', { name: 'Leaderboard' })).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+});
+
+test('player profile keeps the same ID after changing name and avatar', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Edit profile' }).click();
+  await page.getByRole('textbox', { name: 'Display name' }).fill('Rail Ace');
+  await page.getByRole('button', { name: 'Fox', exact: true }).click();
+  await page.getByRole('button', { name: 'Save profile' }).click();
+  const before = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('switchyard-leaderboard-player')),
+  );
+  await page.getByRole('button', { name: 'Edit profile' }).click();
+  await page.getByRole('textbox', { name: 'Display name' }).fill('Rail Hero');
+  await page.getByRole('button', { name: 'Robot', exact: true }).click();
+  await page.getByRole('button', { name: 'Save profile' }).click();
+  const after = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('switchyard-leaderboard-player')),
+  );
+  expect(after.playerId).toBe(before.playerId);
+  expect(after.nickname).toBe('Rail Hero');
+  expect(after.avatar).toBe('robot');
+  await page.getByRole('button', { name: 'Leaderboard' }).click();
+  await expect(page.getByRole('button', { name: 'Stop competing' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
+});
+
+test('swipe mode selects a branch; tap mode and desktop click still work', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Swipe', exact: true }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  const canvas = page.locator('#track');
+  const game = page.locator('#game');
+  await expect(game).toHaveAttribute('data-control-mode', 'swipe');
+  const gesture = async (x, end) => {
+    await canvas.dispatchEvent('pointerdown', {
+      pointerType: 'touch',
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      clientX: x,
+      clientY: 500,
+    });
+    await canvas.dispatchEvent('pointerup', {
+      pointerType: 'touch',
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      clientX: end,
+      clientY: 500,
+    });
+  };
+  await gesture(120, 250);
+  await expect(game).toHaveAttribute('data-next-side', /^RIGHT/);
+  await gesture(250, 120);
+  await expect(game).toHaveAttribute('data-next-side', /^LEFT/);
+  await gesture(120, 124);
+  await expect(game).toHaveAttribute('data-next-side', /^LEFT/);
+  await canvas.click({ position: { x: 150, y: 500 } });
+  await expect(game).toHaveAttribute('data-next-side', /^RIGHT/);
+  await page.keyboard.press('Space');
+  await expect(game).toHaveAttribute('data-next-side', /^LEFT/);
+  await expect(page.getByRole('button', { name: 'Mute sound' })).toHaveCount(0);
+  await expect(page.locator('.switch-button')).toHaveCount(0);
 });

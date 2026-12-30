@@ -1,6 +1,10 @@
 import React from 'react';
 import { useSwitchyard } from './useSwitchyard.js';
 import { Leaderboard, ScoreSubmission } from './Leaderboard.jsx';
+import { ProfileButton, ProfileEditor } from './Profile.jsx';
+import { formatKm, readProfile, storeProfile } from './profile.mjs';
+import { leaderboardConfigured, syncProfile } from './leaderboardClient.mjs';
+import { readControls, saveControls, swipeDirection } from './controls.mjs';
 
 function Icon({ children, size = 20 }) {
   return (
@@ -82,27 +86,29 @@ function PauseIcon() {
   );
 }
 
-function Hud({ state, pause, toggleSound, toggleMusic, toggleCamera, cinematic, rendererMode }) {
+function Hud({ state, pause, toggleCamera, cinematic, rendererMode }) {
   const active = state.mode === 'running';
   return (
     <>
       <div className="hud" inert={!active}>
-        <div className="wordmark">
-          <div className="railmark">
-            <RailMark />
+        <div id="pace" className="pace" title="Progress to next whole speed multiplier">
+          <strong className="stage-name">LEVEL {state.stage}</strong>
+          <span className="stage-district">{state.stageName.toUpperCase()}</span>
+          <div className="pace-row">
+            <div id="paceTrack">
+              <i id="paceFill" style={{ width: state.progress + '%' }} />
+            </div>
+            <b id="paceValue">{state.pace}</b>
           </div>
-          <span>
-            SWITCH<span className="mark-accent">YARD</span>
-          </span>
         </div>
         <div className="stats">
           <div className="stat">
             <span>{state.invincible ? 'INVINCIBLE' : 'SCORE'}</span>
-            <strong>{state.score}</strong>
+            <strong>{formatKm(state.score)}</strong>
           </div>
           <div className="stat best">
             <span>{state.invincible ? 'BEST · LOCKED' : 'BEST'}</span>
-            <strong>{state.best}</strong>
+            <strong>{formatKm(state.best)}</strong>
           </div>
         </div>
         <div className="tools">
@@ -111,7 +117,10 @@ function Hud({ state, pause, toggleSound, toggleMusic, toggleCamera, cinematic, 
               className="icon-button camera-button"
               aria-label={'Camera: ' + cinematic + '. Change camera mode'}
               title={'Camera: ' + cinematic + ' (tap to change)'}
-              onClick={toggleCamera}
+              onClick={(event) => {
+                toggleCamera();
+                if (event.detail) event.currentTarget.blur();
+              }}
               aria-pressed={cinematic !== 'steady'}
             >
               <Icon>
@@ -125,26 +134,6 @@ function Hud({ state, pause, toggleSound, toggleMusic, toggleCamera, cinematic, 
           )}
           <button
             className="icon-button"
-            id="sound"
-            aria-label={state.sound ? 'Mute sound' : 'Enable sound'}
-            title={state.sound ? 'Mute train effects' : 'Enable train effects'}
-            aria-pressed={state.sound}
-            onClick={toggleSound}
-          >
-            <SoundIcon enabled={state.sound} />
-          </button>
-          <button
-            className="icon-button music-button"
-            id="music"
-            aria-label={state.music ? 'Mute music' : 'Enable music'}
-            title={state.music ? 'Mute background music' : 'Enable background music'}
-            aria-pressed={state.music}
-            onClick={toggleMusic}
-          >
-            <MusicIcon enabled={state.music} />
-          </button>
-          <button
-            className="icon-button"
             id="pause"
             aria-label={state.mode === 'paused' ? 'Resume game' : 'Pause game'}
             title="Pause or resume"
@@ -155,20 +144,83 @@ function Hud({ state, pause, toggleSound, toggleMusic, toggleCamera, cinematic, 
           </button>
         </div>
       </div>
-      <div id="pace" className="pace" title="Progress to next whole speed multiplier">
-        <strong className="stage-name">
-          {state.stage} · {state.stageName.toUpperCase()}
-        </strong>
-        <span className="pace-sep" />
-        <span>PACE</span>
-        <div id="paceTrack">
-          <i id="paceFill" style={{ width: state.progress + '%' }} />
-        </div>
-        <b id="paceValue">{state.pace}</b>
-      </div>
     </>
   );
 }
+function AudioControls({ state, toggleSound, toggleMusic }) {
+  return (
+    <div className="audio-controls">
+      <button
+        className="sound-setting"
+        aria-label={state.sound ? 'Mute sound' : 'Enable sound'}
+        aria-pressed={state.sound}
+        onClick={toggleSound}
+      >
+        <SoundIcon enabled={state.sound} /> <span>Sound FX</span>
+        <b>{state.sound ? 'On' : 'Off'}</b>
+      </button>
+      <button
+        className="sound-setting"
+        aria-label={state.music ? 'Mute music' : 'Enable music'}
+        aria-pressed={state.music}
+        onClick={toggleMusic}
+      >
+        <MusicIcon enabled={state.music} /> <span>Music</span>
+        <b>{state.music ? 'On' : 'Off'}</b>
+      </button>
+    </div>
+  );
+}
+
+function SettingsPanel({
+  state,
+  toggleSound,
+  toggleMusic,
+  controls,
+  setControls,
+  rendererMode,
+  cinematic,
+  toggleCamera,
+  back,
+}) {
+  return (
+    <div className="menu-help settings-panel" aria-label="Settings">
+      <div className="panel-heading">
+        <h2>Settings</h2>
+        <button className="menu-back compact" onClick={back}>
+          Back
+        </button>
+      </div>
+      <label>Mobile controls</label>
+      <div className="control-options" role="group" aria-label="Mobile controls">
+        <button aria-pressed={controls === 'tap'} onClick={() => setControls('tap')}>
+          Tap
+        </button>
+        <button aria-pressed={controls === 'swipe'} onClick={() => setControls('swipe')}>
+          Swipe
+        </button>
+      </div>
+      <p>
+        {controls === 'tap'
+          ? 'Tap the track to switch branches.'
+          : 'Swipe left or right to choose that branch.'}
+      </p>
+      <p>Desktop: click the track or press Space. Arrow keys choose a side.</p>
+      <AudioControls state={state} toggleSound={toggleSound} toggleMusic={toggleMusic} />
+      {rendererMode === '3D' && (
+        <button
+          className="sound-setting"
+          onClick={toggleCamera}
+          aria-label={'Camera: ' + cinematic + '. Change camera mode'}
+        >
+          <span>Camera</span>
+          <b>{cinematic}</b>
+        </button>
+      )}
+    </div>
+  );
+}
+
 function StartMenu({
   onPlay,
   rendererMode,
@@ -178,7 +230,13 @@ function StartMenu({
   toggleSound,
   toggleMusic,
   enterCheat,
+  profile,
+  setProfile,
+  controls,
+  setControls,
 }) {
+  const [showProfile, setShowProfile] = React.useState(false);
+  const [settings, setSettings] = React.useState(false);
   const [help, setHelp] = React.useState(false);
   const [leaderboard, setLeaderboard] = React.useState(false);
   const [cheats, setCheats] = React.useState(false);
@@ -194,6 +252,8 @@ function StartMenu({
       taps.current = { count: 0, started: now };
       setHelp(false);
       setLeaderboard(false);
+      setShowProfile(false);
+      setSettings(false);
       setCheats(true);
       setMessage('');
       setCode('');
@@ -202,7 +262,10 @@ function StartMenu({
   return (
     <section className="start-screen" aria-label="Start game">
       <div className="menu-vignette" aria-hidden="true" />
-      <div className="menu-panel">
+      <div
+        className="menu-panel"
+        data-menu-subview={showProfile || settings || help || leaderboard || cheats}
+      >
         <div className="menu-heading">
           <button className="menu-mark" aria-label="Switchyard logo" onClick={revealCheats}>
             <RailMark />
@@ -212,7 +275,28 @@ function StartMenu({
           Switch<span>yard</span>
           <i>.</i>
         </h1>
-        {leaderboard ? (
+        {showProfile ? (
+          <ProfileEditor
+            profile={profile}
+            onSave={(updated) => {
+              setProfile(updated);
+              setShowProfile(false);
+            }}
+            back={() => setShowProfile(false)}
+          />
+        ) : settings ? (
+          <SettingsPanel
+            state={state}
+            toggleSound={toggleSound}
+            toggleMusic={toggleMusic}
+            controls={controls}
+            setControls={setControls}
+            rendererMode={rendererMode}
+            cinematic={cinematic}
+            toggleCamera={toggleCamera}
+            back={() => setSettings(false)}
+          />
+        ) : leaderboard ? (
           <Leaderboard back={() => setLeaderboard(false)} />
         ) : cheats ? (
           <form
@@ -251,8 +335,8 @@ function StartMenu({
           <div className="menu-help" aria-label="How to play">
             <h2>How to play</h2>
             <p>
-              Tap or press Space before a fork to choose the next track. Left and right arrows
-              select a branch directly.
+              Tap or swipe before a fork, depending on your mobile control setting. On desktop,
+              click or press Space. Left and right arrows select a branch directly.
             </p>
             <div className="menu-rules">
               <div>
@@ -262,7 +346,7 @@ function StartMenu({
                 <i className="rule-dot danger" /> Incoming train
               </div>
               <div>
-                <i className="rule-dot timed" /> Amber crossing · time it for +4
+                <i className="rule-dot timed" /> Amber crossing · time it for +0.4 km
               </div>
             </div>
             <button className="menu-back" autoFocus onClick={() => setHelp(false)}>
@@ -274,10 +358,10 @@ function StartMenu({
           </div>
         ) : (
           <>
-            <p className="menu-tagline">One train. Endless junctions.</p>
+            <ProfileButton profile={profile} onClick={() => setShowProfile(true)} />
             <div className="menu-record">
               <span>{state.invincible ? 'INVINCIBLE · BEST LOCKED' : 'PERSONAL BEST'}</span>
-              <strong>{state.best.toLocaleString()}</strong>
+              <strong>{formatKm(state.best)}</strong>
             </div>
             <button className="menu-play" autoFocus onClick={onPlay}>
               <span>Play</span>
@@ -291,53 +375,59 @@ function StartMenu({
                 Leaderboard
               </button>
             </div>
-            <div className="menu-settings">
-              <button
-                onClick={toggleSound}
-                aria-label={state.sound ? 'Mute sound' : 'Enable sound'}
-              >
-                FX <b>{state.sound ? 'On' : 'Off'}</b>
-              </button>
-              <button
-                onClick={toggleMusic}
-                aria-label={state.music ? 'Mute music' : 'Enable music'}
-              >
-                Music <b>{state.music ? 'On' : 'Off'}</b>
-              </button>
-              {rendererMode === '3D' && (
-                <button
-                  onClick={toggleCamera}
-                  aria-label={'Camera: ' + cinematic + '. Change camera mode'}
-                >
-                  Camera <b>{cinematic}</b>
-                </button>
-              )}
-            </div>
+            <button className="menu-help-button settings-link" onClick={() => setSettings(true)}>
+              <Icon>
+                <path d="M4 7h16M4 12h16M4 17h16M8 5v4m8 1v4m-6 1v4" />
+              </Icon>
+              <span>Settings</span>
+              <small>{controls === 'tap' ? 'Tap' : 'Swipe'}</small>
+            </button>
           </>
         )}
       </div>
     </section>
   );
 }
-function PauseMenu({ resume, menu }) {
+function PauseMenu({ resume, menu, state, toggleSound, toggleMusic, profile, setProfile }) {
+  const [editing, setEditing] = React.useState(false);
   return (
     <section className="overlay" role="dialog" aria-modal="true" aria-labelledby="paused-title">
-      <div className="dialog">
-        <div className="dialog-mark" aria-hidden="true">
-          <PauseIcon />
-        </div>
-        <h2 id="paused-title">Paused</h2>
-        <button className="primary" autoFocus onClick={resume}>
-          Resume
-        </button>
-        <button className="secondary" onClick={menu}>
-          Main menu
-        </button>
+      <div className="dialog pause-dialog">
+        {editing ? (
+          <>
+            <h2 id="paused-title" className="visually-hidden">
+              Paused
+            </h2>
+            <ProfileEditor
+              profile={profile}
+              onSave={(updated) => {
+                setProfile(updated);
+                setEditing(false);
+              }}
+              back={() => setEditing(false)}
+            />
+          </>
+        ) : (
+          <>
+            <div className="dialog-mark" aria-hidden="true">
+              <PauseIcon />
+            </div>
+            <h2 id="paused-title">Paused</h2>
+            <AudioControls state={state} toggleSound={toggleSound} toggleMusic={toggleMusic} />
+            <ProfileButton profile={profile} onClick={() => setEditing(true)} />
+            <button className="primary" autoFocus onClick={resume}>
+              Resume
+            </button>
+            <button className="secondary" onClick={menu}>
+              Main menu
+            </button>
+          </>
+        )}
       </div>
     </section>
   );
 }
-function GameOver({ state, start, menu }) {
+function GameOver({ state, start, menu, profile }) {
   return (
     <section className="overlay" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
       <div className="dialog">
@@ -349,17 +439,17 @@ function GameOver({ state, start, menu }) {
         <div className="final-stats">
           <div>
             <span>SCORE</span>
-            <strong>{state.score}</strong>
+            <strong>{formatKm(state.score)}</strong>
           </div>
           <div>
             <span>BEST</span>
-            <strong>{state.best}</strong>
+            <strong>{formatKm(state.best)}</strong>
           </div>
         </div>
         <p className="run-detail">
           STAGE {state.stage} · {state.risky} TIMED {state.risky === 1 ? 'PASS' : 'PASSES'}
         </p>
-        <ScoreSubmission state={state} />
+        <ScoreSubmission state={state} profile={profile} />
         <button className="primary" autoFocus onClick={start}>
           Play again
         </button>
@@ -370,29 +460,6 @@ function GameOver({ state, start, menu }) {
     </section>
   );
 }
-function SwitchControl({ onSwitch, selectedRoute }) {
-  return (
-    <div className="control">
-      <button
-        className="switch-button"
-        aria-label={'Switch track: ' + selectedRoute}
-        onPointerDown={(e) => {
-          e.preventDefault();
-          onSwitch();
-        }}
-        onClick={(e) => {
-          if (e.detail === 0) onSwitch();
-        }}
-      >
-        <Icon size={24}>
-          <path d="M12 21V10c0-3-3-5-7-7m7 7c0-3 3-5 7-7" />
-          <path d="m3 7 2-4 4 2m6 0 4-2 2 4" />
-        </Icon>
-        <span>SWITCH TRACK</span>
-      </button>
-    </div>
-  );
-}
 export default function App() {
   const {
     canvasRef,
@@ -400,6 +467,7 @@ export default function App() {
     start,
     menu,
     switchTrack,
+    selectTrack,
     pause,
     toggleSound,
     toggleMusic,
@@ -408,6 +476,51 @@ export default function App() {
     toggleCamera,
     enterCheat,
   } = useSwitchyard();
+  const [profile, setProfile] = React.useState(readProfile);
+  React.useEffect(() => {
+    const pending = readProfile();
+    if (!leaderboardConfigured || !pending?.pendingSync) return;
+    let active = true;
+    syncProfile(pending)
+      .then(() => {
+        if (!active) return;
+        const current = readProfile();
+        if (
+          current?.playerId === pending.playerId &&
+          current.nickname === pending.nickname &&
+          current.avatar === pending.avatar
+        ) {
+          setProfile(storeProfile({ ...current, pendingSync: false }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+  const [controls, setControlChoice] = React.useState(readControls);
+  const swipe = React.useRef(null);
+  const setControls = (value) => setControlChoice(saveControls(value));
+  function trackDown(event) {
+    if (state.mode !== 'running' || event.button !== 0 || event.isPrimary === false) return;
+    event.preventDefault();
+    if (event.pointerType === 'touch' && controls === 'swipe') {
+      swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      try {
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+      } catch {
+        // Synthetic test events may not have an active pointer.
+      }
+    } else switchTrack();
+  }
+  function trackUp(event) {
+    const start = swipe.current;
+    if (!start || start.id !== event.pointerId) return;
+    swipe.current = null;
+    if (state.mode !== 'running') return;
+    const side = swipeDirection(start, { x: event.clientX, y: event.clientY });
+    if (side) selectTrack(side);
+  }
   return (
     <main
       id="game"
@@ -415,23 +528,28 @@ export default function App() {
       data-celebrating={state.celebration ? 'yes' : 'no'}
       data-invincible={state.invincible ? 'yes' : 'no'}
       data-renderer={rendererMode}
+      data-next-side={state.nextSide}
+      data-control-mode={controls}
       aria-label="Switchyard endless railway arcade game"
     >
       <canvas
         ref={canvasRef}
         id="track"
-        aria-label="Railway gameplay surface. Tap or press Space to switch the upcoming junction."
-        onPointerDown={(e) => {
-          e.preventDefault();
-          switchTrack();
+        aria-label={
+          'Railway gameplay surface. ' +
+          (controls === 'swipe' ? 'Swipe left or right' : 'Tap') +
+          ' or press Space to switch tracks.'
+        }
+        onPointerDown={trackDown}
+        onPointerUp={trackUp}
+        onPointerCancel={() => {
+          swipe.current = null;
         }}
       />
       {state.mode !== 'ready' && (
         <Hud
           state={state}
           pause={pause}
-          toggleSound={toggleSound}
-          toggleMusic={toggleMusic}
           cinematic={cinematic}
           toggleCamera={toggleCamera}
           rendererMode={rendererMode}
@@ -447,6 +565,10 @@ export default function App() {
           toggleSound={toggleSound}
           toggleMusic={toggleMusic}
           enterCheat={enterCheat}
+          profile={profile}
+          setProfile={setProfile}
+          controls={controls}
+          setControls={setControls}
         />
       )}
       {state.celebration && (
@@ -469,9 +591,7 @@ export default function App() {
           </div>
           <div>
             <span>NEW PERSONAL BEST</span>
-            <strong>
-              {state.best.toLocaleString()} <small>POINTS</small>
-            </strong>
+            <strong>{formatKm(state.best)}</strong>
           </div>
           <div className="record-whistle" aria-hidden="true">
             CHOO
@@ -483,11 +603,20 @@ export default function App() {
       <div className={'moment' + (state.feedback ? ' show' : '')} aria-live="polite">
         {state.feedback}
       </div>
-      {state.mode === 'running' && (
-        <SwitchControl onSwitch={switchTrack} selectedRoute={state.nextSide} />
+      {state.mode === 'paused' && (
+        <PauseMenu
+          resume={pause}
+          menu={menu}
+          state={state}
+          toggleSound={toggleSound}
+          toggleMusic={toggleMusic}
+          profile={profile}
+          setProfile={setProfile}
+        />
       )}
-      {state.mode === 'paused' && <PauseMenu resume={pause} menu={menu} />}
-      {state.mode === 'over' && <GameOver state={state} start={start} menu={menu} />}
+      {state.mode === 'over' && (
+        <GameOver state={state} start={start} menu={menu} profile={profile} />
+      )}
     </main>
   );
 }

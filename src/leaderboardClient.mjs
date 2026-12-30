@@ -9,31 +9,20 @@ const rawUrl = import.meta.env?.VITE_SUPABASE_URL || (hosted ? defaults.url : ''
 const url = rawUrl.replace(/\/+$/, '');
 const key = import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY || (hosted ? defaults.key : '');
 export const leaderboardConfigured = url.startsWith('https://') && Boolean(key);
-const profileKey = 'switchyard-leaderboard-player';
+export { readProfile } from './profile.mjs';
 
-export function readProfile() {
-  try {
-    const profile = JSON.parse(localStorage.getItem(profileKey) ?? 'null');
-    if (typeof profile?.playerId === 'string' && typeof profile.nickname === 'string')
-      return profile;
-  } catch {
-    // Local play remains available.
-  }
-  return null;
-}
-
-export function saveProfile(nickname) {
-  const name = nickname.trim();
-  const control = [...name].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
-  if (name.length < 2 || name.length > 20 || control)
-    throw new Error('Use a nickname of 2–20 characters.');
-  const profile = { playerId: readProfile()?.playerId ?? crypto.randomUUID(), nickname: name };
-  localStorage.setItem(profileKey, JSON.stringify(profile));
-  return profile;
-}
-
-export function removeProfile() {
-  localStorage.removeItem(profileKey);
+let profileSyncQueue = Promise.resolve();
+export function syncProfile(profile) {
+  if (!leaderboardConfigured) return Promise.resolve();
+  const request = profileSyncQueue.then(() =>
+    callLeaderboard('PATCH', {
+      playerId: profile.playerId,
+      nickname: profile.nickname,
+      avatar: profile.avatar,
+    }),
+  );
+  profileSyncQueue = request.catch(() => {});
+  return request;
 }
 
 async function callLeaderboard(method, body) {

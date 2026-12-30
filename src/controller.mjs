@@ -183,6 +183,9 @@ export function createGameController(
       publish();
     } else if (mode === 'over' && now - overAt > 0.28) start();
   }
+  function selectTrack(side) {
+    if (mode === 'running' && (side === -1 || side === 1) && run.selection !== side) action();
+  }
   function pause() {
     if (mode === 'running') {
       finishRecord();
@@ -235,15 +238,15 @@ export function createGameController(
           audio.setMode('celebrating', document.hidden);
           cue('celebrate');
         } else if (e.near) {
-          toast('+3 · CLOSE SWITCH');
+          toast('+0.3 km · CLOSE SWITCH');
           cue('risk');
           const next = section(run.seed, run.target);
           if (run.target * LENGTH + next.fork - run.d > run.speed * 1.5) slowUntil = now + 0.45;
         } else if (e.timed) {
-          toast('+4 · TIMED CROSSING');
+          toast('+0.4 km · TIMED CROSSING');
           cue('risk');
         } else if (e.bonus) {
-          toast('+3 · BONUS CARGO');
+          toast('+0.3 km · BONUS CARGO');
           cue('clear');
         } else cue('clear');
       }
@@ -348,7 +351,8 @@ export function createGameController(
   function keydown(e) {
     if (e.repeat) return;
     if (e.target?.closest?.('input, textarea, select, [contenteditable], .menu-cheats')) return;
-    if (e.target?.closest?.('.leaderboard-panel')) return;
+    if (e.target?.closest?.('.leaderboard-panel, .profile-panel, .settings-panel')) return;
+    if (mode === 'ready' && document.querySelector?.('[data-menu-subview=true]')) return;
     // Let focused buttons handle their native activation without a second game action.
     if (e.target?.closest?.('button') && (e.code === 'Space' || e.code === 'Enter')) return;
     if (['Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
@@ -360,7 +364,7 @@ export function createGameController(
       if (mode === 'ready' && e.code !== 'Space') start();
       if (mode === 'running' && e.code !== 'Space') {
         const wanted = e.code === 'ArrowLeft' ? -1 : 1;
-        if (run.selection !== wanted) action();
+        selectTrack(wanted);
       } else action();
     } else if (e.code === 'Escape' || e.code === 'KeyP') {
       e.preventDefault();
@@ -379,6 +383,7 @@ export function createGameController(
     start,
     menu,
     action,
+    selectTrack,
     pause,
     toggleSound,
     toggleMusic,

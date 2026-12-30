@@ -34,6 +34,10 @@ Browser tests use Playwright. Install a browser with `npx playwright install chr
 
 The game runs entirely in the browser. High scores and preferences use local storage when available; no backend or database is required.
 
+## Controls and scoring
+
+Choose Tap or Swipe for mobile in Settings. Swipe left or right selects a branch; Tap toggles it. On PC, click, press Space, or use the arrow keys. During play, the left HUD shows the level and pace, the centre shows the kilometre score, and the right shows camera and pause. One existing score point is displayed as 0.1 km; stored rankings and replay verification are unchanged. Sound effects and music can be adjusted in Pause.
+
 ## Versions
 
 `main` and `game/rail` contain the rail game. The other playable versions are preserved on `game/classic`, `game/3d`, and `game/traffic`.
@@ -46,10 +50,9 @@ The app is built into `dist/` with relative asset URLs. A static host should pub
 
 The Switchyard GitHub Pages deployment uses the managed Supabase project by
 default. Other deployments can configure their own Supabase project. Local play
-and local personal bests still work without a backend. Players opt in by saving a public nickname; each
-device competes under a random ID, without a login.
+and local personal bests still work without a backend. Players create a profile with a public name and avatar; each device competes under a random private ID, without a login. Profile changes pending a backend upgrade or network recovery are saved locally and retried when the game opens.
 
-1. Apply the migration in `supabase/migrations/` to a dedicated Supabase project.
+1. Apply the migrations in `supabase/migrations/` to a dedicated Supabase project. Apply the player profiles migration before deploying the updated Edge Function.
 2. Deploy `supabase/functions/leaderboard` with both files in
    `supabase/functions/_shared`. The function is publicly callable (JWT
    verification off); it checks the full deterministic replay before writing a
@@ -61,13 +64,11 @@ device competes under a random ID, without a login.
    the public API key before handling requests.
 4. Run the Pages workflow. The game link does not change.
 
-The server saves only each device's best verified result and returns the top ten
-nicknames, scores and stages. Invincible runs never produce a replay. Runs longer
+The server saves only each device's best verified result and returns the top ten names, avatars, scores and stages after the profile backend upgrade. Invincible runs never produce a replay. Runs longer
 than the replay limits keep their local score but cannot be ranked online. Replay
 verification rejects fabricated score values, but does not prevent automated
 players from producing valid run inputs. Device IDs are not accounts and can be
-lost when browser data is cleared. Opting out stops future submissions; it does
-not remove scores previously shared online.
+lost when browser data is cleared.
 
 When rules change, update `supabase/functions/_shared/simulation.mjs` and
 `supabase/functions/_shared/replay.mjs` from the matching `src/` files and
