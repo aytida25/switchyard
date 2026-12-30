@@ -51,9 +51,8 @@ test('invincible runs and unfinished games cannot produce a submission', () => {
 test('server uses the exact same replay and movement rules as the browser', async () => {
   for (const path of ['simulation.mjs', 'replay.mjs']) {
     const client = await readFile(new URL('../src/' + path, import.meta.url));
-    const server = await readFile(
-      new URL('../supabase/functions/_shared/' + path, import.meta.url),
-    );
+    const serverPath = '../supabase/functions/_shared/' + path;
+    const server = await readFile(new URL(serverPath, import.meta.url));
     assert.deepEqual(server, client, path);
   }
 });
