@@ -65,7 +65,8 @@ Deno.serve(async (request) => {
       if (!result.ok) return respond({ error: 'Leaderboard unavailable' }, 503);
       return respond({ scores: await result.json() });
     }
-    if (request.method !== 'POST' && request.method !== 'PATCH') return respond({ error: 'Method not allowed' }, 405);
+    if (request.method !== 'POST' && request.method !== 'PATCH')
+      return respond({ error: 'Method not allowed' }, 405);
     if (Number(request.headers.get('content-length')) > maxBytes)
       return respond({ error: 'Replay too large' }, 413);
 

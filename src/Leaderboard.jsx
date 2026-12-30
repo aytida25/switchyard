@@ -11,16 +11,24 @@ export function Leaderboard({ back }) {
     if (!leaderboardConfigured) return;
     let active = true;
     getLeaderboard()
-      .then((rows) => { if (active) setScores(rows); })
-      .catch(() => { if (active) setLoadError(true); });
-    return () => { active = false; };
+      .then((rows) => {
+        if (active) setScores(rows);
+      })
+      .catch(() => {
+        if (active) setLoadError(true);
+      });
+    return () => {
+      active = false;
+    };
   }, [refresh]);
 
   return (
     <div className="leaderboard-panel menu-help" aria-label="Global leaderboard">
       <div className="leaderboard-heading">
         <h2>Leaderboard</h2>
-        <button className="menu-back leaderboard-close" onClick={back} autoFocus>Back</button>
+        <button className="menu-back leaderboard-close" onClick={back} autoFocus>
+          Back
+        </button>
       </div>
       {!leaderboardConfigured ? (
         <p>Online leaderboard is unavailable in this preview. Local personal bests still work.</p>
@@ -29,11 +37,16 @@ export function Leaderboard({ back }) {
           {loadError ? (
             <div className="leaderboard-empty">
               <p>Could not load scores.</p>
-              <button className="menu-back" onClick={() => {
-                setLoadError(false);
-                setScores(null);
-                setRefresh((value) => value + 1);
-              }}>Retry</button>
+              <button
+                className="menu-back"
+                onClick={() => {
+                  setLoadError(false);
+                  setScores(null);
+                  setRefresh((value) => value + 1);
+                }}
+              >
+                Retry
+              </button>
             </div>
           ) : scores === null ? (
             <p>Loading scores…</p>
@@ -42,11 +55,23 @@ export function Leaderboard({ back }) {
           ) : (
             <table>
               <caption className="leaderboard-caption">Top 10 players</caption>
-              <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Score</th></tr></thead>
+              <thead>
+                <tr>
+                  <th scope="col">Rank</th>
+                  <th scope="col">Player</th>
+                  <th scope="col">Score</th>
+                </tr>
+              </thead>
               <tbody>
                 {scores.map((entry, i) => (
-                  <tr key={i}><td>{i + 1}</td>
-                    <td><div className="leaderboard-player"><Avatar id={entry.avatar} size="small" /><span>{entry.nickname}</span></div></td>
+                  <tr key={i}>
+                    <td>{i + 1}</td>
+                    <td>
+                      <div className="leaderboard-player">
+                        <Avatar id={entry.avatar} size="small" />
+                        <span>{entry.nickname}</span>
+                      </div>
+                    </td>
                     <td>{formatKm(entry.score)}</td>
                   </tr>
                 ))}
@@ -67,15 +92,36 @@ export function ScoreSubmission({ state, profile }) {
     if (!leaderboardConfigured || state.invincible || !profile || !proof) return;
     let active = true;
     submitScore(profile, proof)
-      .then(() => { if (active) setStatus('saved'); })
-      .catch(() => { if (active) setStatus('failed'); });
-    return () => { active = false; };
+      .then(() => {
+        if (active) setStatus('saved');
+      })
+      .catch(() => {
+        if (active) setStatus('failed');
+      });
+    return () => {
+      active = false;
+    };
   }, [profile, proof, state.invincible, attempt]);
   if (state.invincible) return <p className="score-status">Practice run · not ranked</p>;
   if (!leaderboardConfigured || state.score <= 0) return null;
-  if (!profile) return <p className="score-status">Create your player profile to join the leaderboard.</p>;
+  if (!profile)
+    return <p className="score-status">Create your player profile to join the leaderboard.</p>;
   if (!proof) return <p className="score-status">This run is not eligible for online ranking.</p>;
   if (status === 'failed')
-    return <button className="secondary score-status" onClick={() => { setStatus(''); setAttempt((value) => value + 1); }}>Score not saved · Retry</button>;
-  return <p className="score-status" role="status">{status === 'saved' ? 'Leaderboard score submitted' : 'Verifying score…'}</p>;
+    return (
+      <button
+        className="secondary score-status"
+        onClick={() => {
+          setStatus('');
+          setAttempt((value) => value + 1);
+        }}
+      >
+        Score not saved · Retry
+      </button>
+    );
+  return (
+    <p className="score-status" role="status">
+      {status === 'saved' ? 'Leaderboard score submitted' : 'Verifying score…'}
+    </p>
+  );
 }

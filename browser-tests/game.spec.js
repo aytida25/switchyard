@@ -14,10 +14,7 @@ test('3D game runs in desktop Chromium and controls respond', async ({ page }) =
   await page.screenshot({ path: 'test-results/desktop-menu.png' });
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('#game')).toHaveAttribute(
-    'data-next-side',
-    /^RIGHT/,
-  );
+  await expect(page.locator('#game')).toHaveAttribute('data-next-side', /^RIGHT/);
   await expect(page.getByText('NEXT SWITCH', { exact: true })).toHaveCount(0);
   await expect(page.locator('.tutorial, .risk-hint, .switch-button small')).toHaveCount(0);
   await page.getByRole('button', { name: 'Camera: dynamic. Change camera mode' }).click();
@@ -52,10 +49,7 @@ test('mobile touch controls and layout', async ({ page }) => {
   await expect(page.locator('#game')).toHaveAttribute('data-renderer', '3D');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.locator('#track').click({ position: { x: 195, y: 500 } });
-  await expect(page.locator('#game')).toHaveAttribute(
-    'data-next-side',
-    /^RIGHT/,
-  );
+  await expect(page.locator('#game')).toHaveAttribute('data-next-side', /^RIGHT/);
   await page.screenshot({ path: 'test-results/mobile-play.png' });
   await expect(page.locator('.switch-button')).toHaveCount(0);
   const bounds = await page.locator('.stats').boundingBox();
@@ -346,10 +340,7 @@ test('keyboard controls work after settings changes and pause focuses its dialog
   await page.getByRole('button', { name: 'Mute sound', exact: true }).click();
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('#game')).toHaveAttribute(
-    'data-next-side',
-    /^RIGHT/,
-  );
+  await expect(page.locator('#game')).toHaveAttribute('data-next-side', /^RIGHT/);
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('#game')).toHaveAttribute('data-next-side', /^LEFT/);
   await page.keyboard.press('Escape');
@@ -430,12 +421,16 @@ test('player profile keeps the same ID after changing name and avatar', async ({
   await page.getByRole('textbox', { name: 'Display name' }).fill('Rail Ace');
   await page.getByRole('button', { name: 'Fox', exact: true }).click();
   await page.getByRole('button', { name: 'Save profile' }).click();
-  const before = await page.evaluate(() => JSON.parse(localStorage.getItem('switchyard-leaderboard-player')));
+  const before = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('switchyard-leaderboard-player')),
+  );
   await page.getByRole('button', { name: 'Edit profile' }).click();
   await page.getByRole('textbox', { name: 'Display name' }).fill('Rail Hero');
   await page.getByRole('button', { name: 'Robot', exact: true }).click();
   await page.getByRole('button', { name: 'Save profile' }).click();
-  const after = await page.evaluate(() => JSON.parse(localStorage.getItem('switchyard-leaderboard-player')));
+  const after = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('switchyard-leaderboard-player')),
+  );
   expect(after.playerId).toBe(before.playerId);
   expect(after.nickname).toBe('Rail Hero');
   expect(after.avatar).toBe('robot');
@@ -455,8 +450,22 @@ test('swipe mode selects a branch; tap mode and desktop click still work', async
   const game = page.locator('#game');
   await expect(game).toHaveAttribute('data-control-mode', 'swipe');
   const gesture = async (x, end) => {
-    await canvas.dispatchEvent('pointerdown', { pointerType: 'touch', pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: 500 });
-    await canvas.dispatchEvent('pointerup', { pointerType: 'touch', pointerId: 1, isPrimary: true, button: 0, clientX: end, clientY: 500 });
+    await canvas.dispatchEvent('pointerdown', {
+      pointerType: 'touch',
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      clientX: x,
+      clientY: 500,
+    });
+    await canvas.dispatchEvent('pointerup', {
+      pointerType: 'touch',
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      clientX: end,
+      clientY: 500,
+    });
   };
   await gesture(120, 250);
   await expect(game).toHaveAttribute('data-next-side', /^RIGHT/);

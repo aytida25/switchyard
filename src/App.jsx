@@ -2,7 +2,8 @@ import React from 'react';
 import { useSwitchyard } from './useSwitchyard.js';
 import { Leaderboard, ScoreSubmission } from './Leaderboard.jsx';
 import { ProfileButton, ProfileEditor } from './Profile.jsx';
-import { formatKm, readProfile } from './profile.mjs';
+import { formatKm, readProfile, storeProfile } from './profile.mjs';
+import { leaderboardConfigured, syncProfile } from './leaderboardClient.mjs';
 import { readControls, saveControls, swipeDirection } from './controls.mjs';
 
 function Icon({ children, size = 20 }) {
@@ -149,32 +150,73 @@ function Hud({ state, pause, toggleCamera, cinematic, rendererMode }) {
 function AudioControls({ state, toggleSound, toggleMusic }) {
   return (
     <div className="audio-controls">
-      <button className="sound-setting" aria-label={state.sound ? 'Mute sound' : 'Enable sound'}
-        aria-pressed={state.sound} onClick={toggleSound}>
-        <SoundIcon enabled={state.sound} /> <span>Sound FX</span><b>{state.sound ? 'On' : 'Off'}</b>
+      <button
+        className="sound-setting"
+        aria-label={state.sound ? 'Mute sound' : 'Enable sound'}
+        aria-pressed={state.sound}
+        onClick={toggleSound}
+      >
+        <SoundIcon enabled={state.sound} /> <span>Sound FX</span>
+        <b>{state.sound ? 'On' : 'Off'}</b>
       </button>
-      <button className="sound-setting" aria-label={state.music ? 'Mute music' : 'Enable music'}
-        aria-pressed={state.music} onClick={toggleMusic}>
-        <MusicIcon enabled={state.music} /> <span>Music</span><b>{state.music ? 'On' : 'Off'}</b>
+      <button
+        className="sound-setting"
+        aria-label={state.music ? 'Mute music' : 'Enable music'}
+        aria-pressed={state.music}
+        onClick={toggleMusic}
+      >
+        <MusicIcon enabled={state.music} /> <span>Music</span>
+        <b>{state.music ? 'On' : 'Off'}</b>
       </button>
     </div>
   );
 }
 
-function SettingsPanel({ state, toggleSound, toggleMusic, controls, setControls, rendererMode, cinematic, toggleCamera, back }) {
+function SettingsPanel({
+  state,
+  toggleSound,
+  toggleMusic,
+  controls,
+  setControls,
+  rendererMode,
+  cinematic,
+  toggleCamera,
+  back,
+}) {
   return (
     <div className="menu-help settings-panel" aria-label="Settings">
-      <div className="panel-heading"><h2>Settings</h2><button className="menu-back compact" onClick={back}>Back</button></div>
+      <div className="panel-heading">
+        <h2>Settings</h2>
+        <button className="menu-back compact" onClick={back}>
+          Back
+        </button>
+      </div>
       <label>Mobile controls</label>
       <div className="control-options" role="group" aria-label="Mobile controls">
-        <button aria-pressed={controls === 'tap'} onClick={() => setControls('tap')}>Tap</button>
-        <button aria-pressed={controls === 'swipe'} onClick={() => setControls('swipe')}>Swipe</button>
+        <button aria-pressed={controls === 'tap'} onClick={() => setControls('tap')}>
+          Tap
+        </button>
+        <button aria-pressed={controls === 'swipe'} onClick={() => setControls('swipe')}>
+          Swipe
+        </button>
       </div>
-      <p>{controls === 'tap' ? 'Tap the track to switch branches.' : 'Swipe left or right to choose that branch.'}</p>
+      <p>
+        {controls === 'tap'
+          ? 'Tap the track to switch branches.'
+          : 'Swipe left or right to choose that branch.'}
+      </p>
       <p>Desktop: click the track or press Space. Arrow keys choose a side.</p>
       <AudioControls state={state} toggleSound={toggleSound} toggleMusic={toggleMusic} />
-      {rendererMode === '3D' && <button className="sound-setting" onClick={toggleCamera}
-        aria-label={'Camera: ' + cinematic + '. Change camera mode'}><span>Camera</span><b>{cinematic}</b></button>}
+      {rendererMode === '3D' && (
+        <button
+          className="sound-setting"
+          onClick={toggleCamera}
+          aria-label={'Camera: ' + cinematic + '. Change camera mode'}
+        >
+          <span>Camera</span>
+          <b>{cinematic}</b>
+        </button>
+      )}
     </div>
   );
 }
@@ -220,7 +262,10 @@ function StartMenu({
   return (
     <section className="start-screen" aria-label="Start game">
       <div className="menu-vignette" aria-hidden="true" />
-      <div className="menu-panel" data-menu-subview={showProfile || settings || help || leaderboard || cheats}>
+      <div
+        className="menu-panel"
+        data-menu-subview={showProfile || settings || help || leaderboard || cheats}
+      >
         <div className="menu-heading">
           <button className="menu-mark" aria-label="Switchyard logo" onClick={revealCheats}>
             <RailMark />
@@ -231,12 +276,26 @@ function StartMenu({
           <i>.</i>
         </h1>
         {showProfile ? (
-          <ProfileEditor profile={profile} onSave={(updated) => { setProfile(updated); setShowProfile(false); }}
-            back={() => setShowProfile(false)} />
+          <ProfileEditor
+            profile={profile}
+            onSave={(updated) => {
+              setProfile(updated);
+              setShowProfile(false);
+            }}
+            back={() => setShowProfile(false)}
+          />
         ) : settings ? (
-          <SettingsPanel state={state} toggleSound={toggleSound} toggleMusic={toggleMusic}
-            controls={controls} setControls={setControls} rendererMode={rendererMode} cinematic={cinematic}
-            toggleCamera={toggleCamera} back={() => setSettings(false)} />
+          <SettingsPanel
+            state={state}
+            toggleSound={toggleSound}
+            toggleMusic={toggleMusic}
+            controls={controls}
+            setControls={setControls}
+            rendererMode={rendererMode}
+            cinematic={cinematic}
+            toggleCamera={toggleCamera}
+            back={() => setSettings(false)}
+          />
         ) : leaderboard ? (
           <Leaderboard back={() => setLeaderboard(false)} />
         ) : cheats ? (
@@ -276,7 +335,8 @@ function StartMenu({
           <div className="menu-help" aria-label="How to play">
             <h2>How to play</h2>
             <p>
-              Tap or swipe before a fork, depending on your mobile control setting. On desktop, click or press Space. Left and right arrows select a branch directly.
+              Tap or swipe before a fork, depending on your mobile control setting. On desktop,
+              click or press Space. Left and right arrows select a branch directly.
             </p>
             <div className="menu-rules">
               <div>
@@ -316,7 +376,9 @@ function StartMenu({
               </button>
             </div>
             <button className="menu-help-button settings-link" onClick={() => setSettings(true)}>
-              <Icon><path d="M4 7h16M4 12h16M4 17h16M8 5v4m8 1v4m-6 1v4" /></Icon>
+              <Icon>
+                <path d="M4 7h16M4 12h16M4 17h16M8 5v4m8 1v4m-6 1v4" />
+              </Icon>
               <span>Settings</span>
               <small>{controls === 'tap' ? 'Tap' : 'Swipe'}</small>
             </button>
@@ -333,18 +395,32 @@ function PauseMenu({ resume, menu, state, toggleSound, toggleMusic, profile, set
       <div className="dialog pause-dialog">
         {editing ? (
           <>
-            <h2 id="paused-title" className="visually-hidden">Paused</h2>
-            <ProfileEditor profile={profile} onSave={(updated) => { setProfile(updated); setEditing(false); }}
-              back={() => setEditing(false)} />
+            <h2 id="paused-title" className="visually-hidden">
+              Paused
+            </h2>
+            <ProfileEditor
+              profile={profile}
+              onSave={(updated) => {
+                setProfile(updated);
+                setEditing(false);
+              }}
+              back={() => setEditing(false)}
+            />
           </>
         ) : (
           <>
-            <div className="dialog-mark" aria-hidden="true"><PauseIcon /></div>
+            <div className="dialog-mark" aria-hidden="true">
+              <PauseIcon />
+            </div>
             <h2 id="paused-title">Paused</h2>
             <AudioControls state={state} toggleSound={toggleSound} toggleMusic={toggleMusic} />
             <ProfileButton profile={profile} onClick={() => setEditing(true)} />
-            <button className="primary" autoFocus onClick={resume}>Resume</button>
-            <button className="secondary" onClick={menu}>Main menu</button>
+            <button className="primary" autoFocus onClick={resume}>
+              Resume
+            </button>
+            <button className="secondary" onClick={menu}>
+              Main menu
+            </button>
           </>
         )}
       </div>
@@ -401,6 +477,27 @@ export default function App() {
     enterCheat,
   } = useSwitchyard();
   const [profile, setProfile] = React.useState(readProfile);
+  React.useEffect(() => {
+    const pending = readProfile();
+    if (!leaderboardConfigured || !pending?.pendingSync) return;
+    let active = true;
+    syncProfile(pending)
+      .then(() => {
+        if (!active) return;
+        const current = readProfile();
+        if (
+          current?.playerId === pending.playerId &&
+          current.nickname === pending.nickname &&
+          current.avatar === pending.avatar
+        ) {
+          setProfile(storeProfile({ ...current, pendingSync: false }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const [controls, setControlChoice] = React.useState(readControls);
   const swipe = React.useRef(null);
   const setControls = (value) => setControlChoice(saveControls(value));
@@ -438,10 +535,16 @@ export default function App() {
       <canvas
         ref={canvasRef}
         id="track"
-        aria-label={'Railway gameplay surface. ' + (controls === 'swipe' ? 'Swipe left or right' : 'Tap') + ' or press Space to switch tracks.'}
+        aria-label={
+          'Railway gameplay surface. ' +
+          (controls === 'swipe' ? 'Swipe left or right' : 'Tap') +
+          ' or press Space to switch tracks.'
+        }
         onPointerDown={trackDown}
         onPointerUp={trackUp}
-        onPointerCancel={() => { swipe.current = null; }}
+        onPointerCancel={() => {
+          swipe.current = null;
+        }}
       />
       {state.mode !== 'ready' && (
         <Hud
@@ -488,9 +591,7 @@ export default function App() {
           </div>
           <div>
             <span>NEW PERSONAL BEST</span>
-            <strong>
-              {formatKm(state.best)}
-            </strong>
+            <strong>{formatKm(state.best)}</strong>
           </div>
           <div className="record-whistle" aria-hidden="true">
             CHOO
@@ -502,9 +603,20 @@ export default function App() {
       <div className={'moment' + (state.feedback ? ' show' : '')} aria-live="polite">
         {state.feedback}
       </div>
-      {state.mode === 'paused' && <PauseMenu resume={pause} menu={menu} state={state}
-        toggleSound={toggleSound} toggleMusic={toggleMusic} profile={profile} setProfile={setProfile} />}
-      {state.mode === 'over' && <GameOver state={state} start={start} menu={menu} profile={profile} />}
+      {state.mode === 'paused' && (
+        <PauseMenu
+          resume={pause}
+          menu={menu}
+          state={state}
+          toggleSound={toggleSound}
+          toggleMusic={toggleMusic}
+          profile={profile}
+          setProfile={setProfile}
+        />
+      )}
+      {state.mode === 'over' && (
+        <GameOver state={state} start={start} menu={menu} profile={profile} />
+      )}
     </main>
   );
 }

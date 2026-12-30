@@ -11,9 +11,18 @@ const key = import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY || (hosted ? defaults
 export const leaderboardConfigured = url.startsWith('https://') && Boolean(key);
 export { readProfile } from './profile.mjs';
 
-export async function syncProfile(profile) {
-  if (!leaderboardConfigured) return;
-  return callLeaderboard('PATCH', profile);
+let profileSyncQueue = Promise.resolve();
+export function syncProfile(profile) {
+  if (!leaderboardConfigured) return Promise.resolve();
+  const request = profileSyncQueue.then(() =>
+    callLeaderboard('PATCH', {
+      playerId: profile.playerId,
+      nickname: profile.nickname,
+      avatar: profile.avatar,
+    }),
+  );
+  profileSyncQueue = request.catch(() => {});
+  return request;
 }
 
 async function callLeaderboard(method, body) {

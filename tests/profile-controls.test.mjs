@@ -5,7 +5,10 @@ import { readControls, saveControls, swipeDirection } from '../src/controls.mjs'
 
 test('profile edits preserve identity and migrate old profile avatars', () => {
   const data = new Map();
-  const storage = { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) };
+  const storage = {
+    getItem: (key) => data.get(key),
+    setItem: (key, value) => data.set(key, value),
+  };
   const old = { playerId: 'old-id', nickname: 'Driver' };
   storeProfile(old, storage);
   const current = readProfile(storage);
@@ -20,7 +23,10 @@ test('profile edits preserve identity and migrate old profile avatars', () => {
 
 test('control preference and directed swipes ignore taps and vertical motions', () => {
   const data = new Map();
-  const storage = { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) };
+  const storage = {
+    getItem: (key) => data.get(key),
+    setItem: (key, value) => data.set(key, value),
+  };
   assert.equal(readControls(storage), 'tap');
   saveControls('swipe', storage);
   assert.equal(readControls(storage), 'swipe');
