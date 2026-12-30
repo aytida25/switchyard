@@ -345,3 +345,57 @@ test('keyboard controls work after settings changes and pause focuses its dialog
   await page.keyboard.press('Enter');
   await expect(page.locator('#game')).toHaveClass('running');
 });
+
+test('hidden cheat menu works on mobile and invincible runs do not save highscores', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install();
+  await page.addInitScript(() => {
+    localStorage.setItem('switchyard-rail-best', '0');
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      if (type.startsWith('webgl')) return null;
+      return original.call(this, type, ...args);
+    };
+  });
+  await page.goto('/');
+  await page.locator('#track').evaluate((canvas) => {
+    canvas.hidden = true;
+  });
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  const game = page.locator('#game');
+  const logo = page.getByRole('button', { name: 'Switchyard logo' });
+  const reveal = async () => {
+    for (let i = 0; i < 5; i++) await logo.click();
+    await expect(page.getByRole('heading', { name: 'Cheat codes' })).toBeVisible();
+  };
+  const code = page.getByRole('textbox', { name: 'Enter code' });
+  await expect(page.getByRole('heading', { name: 'Cheat codes' })).toHaveCount(0);
+  await reveal();
+  await code.fill('wrong');
+  await code.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Invalid cheat code.');
+  await expect(game).toHaveAttribute('data-invincible', 'no');
+  await code.fill('ghosttrain');
+  await code.press('ArrowLeft');
+  await expect(game).toHaveClass('ready');
+  await code.press('Enter');
+  await expect(page.getByRole('status')).toContainText('Invincible mode enabled');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(game).toHaveAttribute('data-invincible', 'yes');
+  await expect(page.getByText('BEST · LOCKED', { exact: true })).toBeVisible();
+  await page.clock.runFor(6500);
+  await expect(game).toHaveClass('running');
+  await expect(page.locator('.stat').first().locator('strong')).not.toHaveText('0');
+  await expect(game).toHaveAttribute('data-celebrating', 'no');
+  expect(await page.evaluate(() => localStorage.getItem('switchyard-rail-best'))).toBe('0');
+  await page.getByRole('button', { name: 'Pause game' }).click();
+  await page.getByRole('button', { name: 'Main menu' }).click();
+  await reveal();
+  await code.fill('NORMAL');
+  await code.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Normal mode restored.');
+  await expect(game).toHaveAttribute('data-invincible', 'no');
+});

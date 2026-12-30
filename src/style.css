@@ -182,6 +182,10 @@ canvas {
   border-radius: 13px;
 }
 
+.menu-mark {
+  padding: 0;
+}
+
 .menu-panel h1 {
   grid-column: 2;
   grid-row: 1;
@@ -310,6 +314,37 @@ canvas {
 .menu-help {
   display: grid;
   gap: 18px;
+}
+
+.menu-cheats {
+  gap: 10px;
+}
+
+.menu-cheats label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.menu-cheats input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.menu-cheats input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[data-invincible='yes'] .menu-record span,
+[data-invincible='yes'] .stat:first-child span {
+  color: #a5d8b6;
 }
 
 .menu-help h2 {

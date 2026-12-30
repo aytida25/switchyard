@@ -96,11 +96,11 @@ function Hud({ state, pause, toggleSound, toggleMusic, toggleCamera, cinematic, 
         </div>
         <div className="stats">
           <div className="stat">
-            <span>SCORE</span>
+            <span>{state.invincible ? 'INVINCIBLE' : 'SCORE'}</span>
             <strong>{state.score}</strong>
           </div>
           <div className="stat best">
-            <span>BEST</span>
+            <span>{state.invincible ? 'BEST · LOCKED' : 'BEST'}</span>
             <strong>{state.best}</strong>
           </div>
         </div>
@@ -176,22 +176,73 @@ function StartMenu({
   state,
   toggleSound,
   toggleMusic,
+  enterCheat,
 }) {
   const [help, setHelp] = React.useState(false);
+  const [cheats, setCheats] = React.useState(false);
+  const [code, setCode] = React.useState('');
+  const [message, setMessage] = React.useState('');
+  const taps = React.useRef({ count: 0, started: 0 });
+
+  function revealCheats() {
+    const now = performance.now();
+    if (!taps.current.count || now - taps.current.started > 5000)
+      taps.current = { count: 0, started: now };
+    if (++taps.current.count >= 5) {
+      taps.current = { count: 0, started: now };
+      setHelp(false);
+      setCheats(true);
+      setMessage('');
+      setCode('');
+    }
+  }
   return (
     <section className="start-screen" aria-label="Start game">
       <div className="menu-vignette" aria-hidden="true" />
       <div className="menu-panel">
         <div className="menu-heading">
-          <div className="menu-mark">
+          <button className="menu-mark" aria-label="Switchyard logo" onClick={revealCheats}>
             <RailMark />
-          </div>
+          </button>
         </div>
         <h1>
           Switch<span>yard</span>
           <i>.</i>
         </h1>
-        {help ? (
+        {cheats ? (
+          <form
+            className="menu-cheats menu-help"
+            aria-label="Cheat codes"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setMessage(enterCheat(code) ?? 'Game is loading. Try again.');
+            }}
+          >
+            <h2>Cheat codes</h2>
+            <label htmlFor="cheat-code">Enter code</label>
+            <input
+              id="cheat-code"
+              autoFocus
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={32}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="Enter cheat code"
+            />
+            {message && <p role="status">{message}</p>}
+            <button className="primary" type="submit" disabled={!code.trim()}>
+              Activate
+            </button>
+            <button className="menu-back" type="button" onClick={() => setCheats(false)}>
+              <Icon>
+                <path d="m10 5-7 7 7 7M3 12h18" />
+              </Icon>
+              <span>Back</span>
+            </button>
+          </form>
+        ) : help ? (
           <div className="menu-help" aria-label="How to play">
             <h2>How to play</h2>
             <p>
@@ -220,7 +271,7 @@ function StartMenu({
           <>
             <p className="menu-tagline">One train. Endless junctions.</p>
             <div className="menu-record">
-              <span>PERSONAL BEST</span>
+              <span>{state.invincible ? 'INVINCIBLE · BEST LOCKED' : 'PERSONAL BEST'}</span>
               <strong>{state.best.toLocaleString()}</strong>
             </div>
             <button className="menu-play" autoFocus onClick={onPlay}>
@@ -347,12 +398,14 @@ export default function App() {
     cinematic,
     rendererMode,
     toggleCamera,
+    enterCheat,
   } = useSwitchyard();
   return (
     <main
       id="game"
       className={state.mode}
       data-celebrating={state.celebration ? 'yes' : 'no'}
+      data-invincible={state.invincible ? 'yes' : 'no'}
       data-renderer={rendererMode}
       aria-label="Switchyard endless railway arcade game"
     >
@@ -385,6 +438,7 @@ export default function App() {
           state={state}
           toggleSound={toggleSound}
           toggleMusic={toggleMusic}
+          enterCheat={enterCheat}
         />
       )}
       {state.celebration && (

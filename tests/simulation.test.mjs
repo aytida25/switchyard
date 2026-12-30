@@ -144,3 +144,44 @@ test('a late but safe switch earns close-switch points, and subsequent inputs do
   assert.equal(s.score, 3);
   assert.equal(s.nearMisses, 1);
 });
+
+test('invincible trains pass oncoming trains and continue progressing through stages', () => {
+  const s = createRun(1, { invincible: true });
+  let frames = 0;
+  while (s.cleared < 30 && frames++ < 20000) {
+    const part = section(s.seed, s.target);
+    const danger = part.hazard || part.risk || -1;
+    if (s.selection !== danger) choose(s);
+    step(s, 0.05);
+    assert.equal(s.dead, false);
+    assert.equal(s.crash, null);
+    assert(!s.events.some((e) => e.type === 'crash'));
+    s.events.length = 0;
+  }
+  assert.equal(s.cleared, 30);
+  assert(s.score >= 30);
+  assert(s.stage >= 2);
+});
+
+test('invincible mode also survives a blocked timed crossing', () => {
+  const gate = section(1, 3);
+  const arrival = gate.cycle * (1.25 - gate.offset);
+  assert.equal(crossing(gate, arrival).blocked, true);
+  for (const invincible of [false, true]) {
+    const s = createRun(1, { invincible });
+    s.d = 3 * LENGTH + gate.check - 0.05;
+    s.cleared = 3;
+    s.lastPass = 2;
+    s.lastLock = 3;
+    s.target = 4;
+    s.locks[3] = gate.risk;
+    s.time = arrival - 0.05 / speedForProgress(s.d, s.cleared);
+    step(s, 0.04);
+    assert.equal(s.dead, !invincible);
+    if (invincible) {
+      assert.equal(s.lastPass, 3);
+      assert.equal(s.score, 4);
+      assert.equal(s.crash, null);
+    }
+  }
+});
