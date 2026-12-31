@@ -1,6 +1,6 @@
 import { avatarFor, readProfile, storeProfile } from './profile.mjs';
 import { readGarage } from './shop.mjs';
-import { bestKey, checkpointKey } from './checkpoint.mjs';
+import { bestKey, checkpointKey, createCheckpointStore } from './checkpoint.mjs';
 
 const PREFIX = 'switchyard-run-v3:';
 const ticketKey = (id) => 'switchyard-ticket-v4:' + id;
@@ -18,7 +18,9 @@ export function getOrCreatePlayer(storage = globalThis.localStorage) {
       const key = bestKey(old.playerId);
       const prior = storage.getItem('switchyard-distance-best-v1');
       if (storage.getItem(key) === null && prior !== null) storage.setItem(key, prior);
-    } catch { /* local best is optional */ }
+    } catch {
+      /* local best is optional */
+    }
   }
   if (old && /^[a-f0-9]{64}$/.test(old.secret ?? '')) return old;
   const profile = {
@@ -67,8 +69,12 @@ export async function restorePlayer(code, request, storage = globalThis.localSto
 
 export function freshGuest(previous, storage = globalThis.localStorage) {
   const player = {
-    playerId: crypto.randomUUID(), secret: token(), nickname: '',
-    avatar: 'conductor', pendingSync: false, fresh: true,
+    playerId: crypto.randomUUID(),
+    secret: token(),
+    nickname: '',
+    avatar: 'conductor',
+    pendingSync: false,
+    fresh: true,
   };
   storeProfile(player, storage);
   // Explicitly replacing a deleted identity: do not import that player's old
@@ -77,9 +83,15 @@ export function freshGuest(previous, storage = globalThis.localStorage) {
     const keys = [];
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
-      if (key?.startsWith(PREFIX + previous.playerId + ':') ||
-          key?.startsWith(checkpointKey(previous.playerId)) ||
-          [cacheKey(previous.playerId), ticketKey(previous.playerId), bestKey(previous.playerId)].includes(key))
+      if (
+        key?.startsWith(PREFIX + previous.playerId + ':') ||
+        key?.startsWith(checkpointKey(previous.playerId)) ||
+        [
+          cacheKey(previous.playerId),
+          ticketKey(previous.playerId),
+          bestKey(previous.playerId),
+        ].includes(key)
+      )
         keys.push(key);
     }
     for (const key of keys) storage.removeItem(key);
@@ -121,8 +133,14 @@ export function createProgressStore({
     return [...rows.values()].sort((a, b) => a.created - b.created);
   }
   function validTicket(value) {
-    return value && uuidPattern.test(value.id) && Number.isInteger(value.seed) &&
-      value.seed >= 0 && value.seed <= 0xffffffff && Date.parse(value.expiresAt) > Date.now();
+    return (
+      value &&
+      uuidPattern.test(value.id) &&
+      Number.isInteger(value.seed) &&
+      value.seed >= 0 &&
+      value.seed <= 0xffffffff &&
+      Date.parse(value.expiresAt) > Date.now()
+    );
   }
   function availableTicket() {
     if (unavailable) return null;
@@ -180,7 +198,13 @@ export function createProgressStore({
     }
   }
   const call = (action, fields = {}) =>
-    request({ action, clientVersion: 4, playerId: profile.playerId, secret: profile.secret, ...fields });
+    request({
+      action,
+      clientVersion: 4,
+      playerId: profile.playerId,
+      secret: profile.secret,
+      ...fields,
+    });
   function setProfile(value) {
     profile = value;
     notify();
@@ -205,6 +229,7 @@ export function createProgressStore({
     memory.delete(row.id);
     try {
       storage.removeItem(PREFIX + profile.playerId + ':' + row.id);
+      createCheckpointStore(profile.playerId, storage).clear(row.id);
     } catch {
       // Retried runs remain safe thanks to the server transaction.
     }
@@ -220,7 +245,11 @@ export function createProgressStore({
       unavailable = false;
       if (!profile.registered) {
         profile = { ...profile, registered: true };
-        try { storeProfile(profile, storage); } catch { /* session only */ }
+        try {
+          storeProfile(profile, storage);
+        } catch {
+          /* session only */
+        }
       }
       // Only an explicit local edit may change a public name. Otherwise the
       // server wins, including a rename made on a different device.
@@ -285,10 +314,14 @@ export function createProgressStore({
         lastError = 'Device storage unavailable. Keep this page open until the run syncs.';
     } catch (error) {
       online = false;
-      unavailable = error.status === 401;
+      unavailable = error.status === 401 && /player credentials|not recognized/i.test(error.message);
       if (unavailable) {
         volatileTicket = null;
-        try { storage.removeItem(ticketKey(profile.playerId)); } catch { /* storage unavailable */ }
+        try {
+          storage.removeItem(ticketKey(profile.playerId));
+        } catch {
+          /* storage unavailable */
+        }
       }
       lastError = error.message || 'Progress service unavailable.';
     } finally {
@@ -301,6 +334,7 @@ export function createProgressStore({
       rerun = true;
       return active;
     }
+    notify();
     active = (async () => {
       do {
         rerun = false;

@@ -15,7 +15,7 @@ The database script is additive. The previous leaderboard tables and endpoint re
 
 Old locally stored best distances cannot be reconstructed as verified runs. They stay local. The previous client cannot update a migrated player's new ledger, so players should reload after release.
 
-## Limits and later work
+## Phase 1a limitations (superseded by the completion section below)
 
 - A current, unfinished run abandoned by closing/reloading the page is not finalized; only completed or deliberately ended runs are submitted. An offline queue can be lost if the browser's data is erased or refuses storage.
 - Password/account linking or a recovery flow is a separate step. Device secrets must never be shared publicly. A migrated player retains their existing game on the same browser.

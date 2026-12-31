@@ -103,7 +103,8 @@ test('voluntarily ending a live run produces a verified retirement, not a fake c
 });
 
 test('compact replay survives a checkpoint and supports a long deterministic run', async () => {
-  const { createFixedRecorder, FIXED_DT, restoreFixedTrace, MAX_FIXED_TICKS } = await import('../src/replay.mjs');
+  const { createFixedRecorder, FIXED_DT, restoreFixedTrace, MAX_FIXED_TICKS } =
+    await import('../src/replay.mjs');
   let run = createRun(12345);
   let trace = createFixedRecorder(run.seed);
   for (let i = 0; i < MAX_FIXED_TICKS; i++) {
@@ -130,7 +131,11 @@ test('compact replay survives a checkpoint and supports a long deterministic run
   assert.equal(proof.version, 4);
   assert.equal(proof.ticks, MAX_FIXED_TICKS);
   assert(JSON.stringify(proof).length < 100000);
-  assert.deepEqual(verifyReplay(proof), { score: run.score, distance: distanceMeters(run), stage: run.stage + 1 });
+  assert.deepEqual(verifyReplay(proof), {
+    score: run.score,
+    distance: distanceMeters(run),
+    stage: run.stage + 1,
+  });
   assert.equal(verifyReplay({ ...proof, ticks: MAX_FIXED_TICKS + 1 }), null);
   assert.equal(verifyReplay({ ...proof, score: proof.score + 1 }), null);
   assert.equal(verifyReplay({ ...proof, switches: [2, 1] }), null);

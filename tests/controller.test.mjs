@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGameController } from '../src/controller.mjs';
 
-function setup(t, { savedBest = '0', hidden = false } = {}) {
+function setup(t, { savedBest = '0', hidden = false, controllerOptions = {} } = {}) {
   const originals = new Map();
   const replaceGlobal = (name, value) => {
     originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
@@ -54,6 +54,7 @@ function setup(t, { savedBest = '0', hidden = false } = {}) {
         rendererDisposed++;
       },
     }),
+    ...controllerOptions,
     soundFactory: () => ({
       unlock() {},
       play() {},
@@ -270,4 +271,77 @@ test('forward distance increases before points are earned and freezes while paus
   assert.equal(game.state.distance, 0);
   assert.equal(game.state.bestDistance, distance);
   assert.equal(game.state.garage.balance, 0);
+});
+
+test('ranked controller restores a paused trace and settles with the original ticket ID', async (t) => {
+  const { createFixedRecorder, FIXED_DT, restoreFixedTrace, verifyReplay } =
+    await import('../src/replay.mjs');
+  const { createRun, choose, step, distanceMeters } = await import('../src/simulation.mjs');
+  const original = createRun(1),
+    recorder = createFixedRecorder(1);
+  choose(original);
+  recorder.add(0);
+  for (let i = 0; i < 75; i++) {
+    step(original, FIXED_DT);
+    recorder.add(FIXED_DT);
+    original.events.length = 0;
+  }
+  assert(!original.dead);
+  const trace = recorder.checkpoint();
+  const id = crypto.randomUUID();
+  let saved = { id, ranked: true, trace, trainModel: 'golden', run: restoreFixedTrace(trace) };
+  let proof, submittedId;
+  const game = setup(t, {
+    controllerOptions: {
+      cloudGarage: true,
+      checkpoint: {
+        load: () => saved,
+        save: (value) => {
+          saved = value;
+          return true;
+        },
+        clear: () => {
+          saved = null;
+        },
+      },
+      onCompleted: (value, runId) => {
+        proof = value;
+        submittedId = runId;
+        return runId;
+      },
+    },
+  });
+  assert.equal(game.state.mode, 'paused');
+  assert.equal(game.state.recovered, true);
+  assert.equal(game.state.distance, distanceMeters(original));
+  game.controller.pause();
+  for (let i = 0; i < 12; i++) game.tick(16);
+  game.controller.pause();
+  assert.equal(game.state.mode, 'paused');
+  game.controller.menu();
+  assert.equal(submittedId, id);
+  assert.equal(proof.version, 4);
+  assert.equal(proof.retired, true);
+  assert(verifyReplay(proof));
+  assert.equal(saved, null);
+});
+
+test('a cloud practice run cannot credit an online result or overwrite the best', (t) => {
+  let completed = false;
+  const game = setup(t, {
+    controllerOptions: {
+      cloudGarage: true,
+      takeTicket: () => null,
+      onCompleted: () => {
+        completed = true;
+      },
+    },
+  });
+  game.controller.start();
+  assert.equal(game.state.practice, true);
+  for (let i = 0; i < 100; i++) game.tick(16);
+  game.controller.pause();
+  game.controller.menu();
+  assert.equal(completed, false);
+  assert.equal(game.state.bestDistance, 0);
 });

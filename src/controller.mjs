@@ -75,13 +75,17 @@ export function createGameController(
     onCompleted = () => null,
     initialGarage = null,
     bestStorageKey = 'switchyard-distance-best-v1',
+    initialBest = 0,
     checkpoint = null,
     takeTicket = null,
     canStart = null,
   } = {},
 ) {
   const savedBest = Number(read(bestStorageKey, 0));
-  let best = Number.isSafeInteger(savedBest) ? Math.max(0, savedBest) : 0,
+  let best = Math.max(
+      Number.isSafeInteger(savedBest) ? Math.max(0, savedBest) : 0,
+      Number.isSafeInteger(initialBest) ? initialBest : 0,
+    ),
     persistedBest = best,
     startingBest = best,
     recordCelebrated = false,
@@ -109,8 +113,13 @@ export function createGameController(
     replay = null,
     completedReplay = null,
     completedRunId = null;
-  let fixedTicks = 0, accumulator = 0, runId = null, ranked = false, recovered = false,
-    checkpointFailed = false, lastCheckpoint = 0;
+  let fixedTicks = 0,
+    accumulator = 0,
+    runId = null,
+    ranked = false,
+    recovered = false,
+    checkpointFailed = false,
+    lastCheckpoint = 0;
   const saved = checkpoint?.load();
   if (saved) {
     run = saved.run;
@@ -199,8 +208,11 @@ export function createGameController(
     const invincible = run.invincible;
     const ticket = cloudGarage && !invincible ? takeTicket?.() : null;
     ranked = Boolean(ticket);
-    runId = cloudGarage && !invincible ? ticket?.id ?? crypto.randomUUID() : null;
-    run = createRun(ticket?.seed ?? (cloudGarage ? crypto.getRandomValues(new Uint32Array(1))[0] : nextSeed++), { invincible });
+    runId = cloudGarage && !invincible ? (ticket?.id ?? crypto.randomUUID()) : null;
+    run = createRun(
+      ticket?.seed ?? (cloudGarage ? crypto.getRandomValues(new Uint32Array(1))[0] : nextSeed++),
+      { invincible },
+    );
     accumulator = 0;
     fixedTicks = 0;
     recovered = false;
@@ -209,7 +221,10 @@ export function createGameController(
     run.trainModel = garage.selected;
     earned = 0;
     wreckCount = 0;
-    replay = cloudGarage && !run.invincible ? createFixedRecorder(run.seed) : createReplayRecorder(run.seed, run.invincible);
+    replay =
+      cloudGarage && !run.invincible
+        ? createFixedRecorder(run.seed)
+        : createReplayRecorder(run.seed, run.invincible);
     completedReplay = null;
     completedRunId = null;
     renderer.reset();
@@ -424,9 +439,30 @@ export function createGameController(
         actualSpeed = run.speed * factor;
         accumulator += dt * factor;
         while (accumulator >= FIXED_DT && mode === 'running') {
+          let probe = null;
           if (celebrating) {
             const next = section(run.seed, run.target);
-            if (run.target * LENGTH + next.fork - run.d < Math.max(6, run.speed * 1.2) + run.speed * FIXED_DT) {
+            if (
+              run.target * LENGTH + next.fork - run.d <
+              Math.max(6, run.speed * 1.2) + run.speed * FIXED_DT
+            ) {
+              accumulator = 0;
+              break;
+            }
+            probe = {
+              ...run,
+              locks: { ...run.locks },
+              lateLocks: { ...run.lateLocks },
+              events: [...run.events],
+            };
+            step(probe, FIXED_DT);
+            if (
+              probe.dead ||
+              probe.lastLock !== run.lastLock ||
+              probe.lastPass !== run.lastPass ||
+              probe.score !== run.score ||
+              probe.stage !== run.stage
+            ) {
               accumulator = 0;
               break;
             }
@@ -434,7 +470,8 @@ export function createGameController(
           accumulator -= FIXED_DT;
           replay?.add(FIXED_DT);
           fixedTicks++;
-          step(run, FIXED_DT);
+          if (probe) Object.assign(run, probe);
+          else step(run, FIXED_DT);
           updateDistanceBest();
           if (run.events.length) processEvents();
           if (mode === 'running' && fixedTicks >= MAX_FIXED_TICKS) {
@@ -447,7 +484,8 @@ export function createGameController(
           }
         }
         if (mode === 'running' && now - lastCheckpoint >= 2) saveCheckpoint();
-      } else if (recordStarted >= 0) actualSpeed = celebrationStep(run, dt, (delta) => replay?.add(delta));
+      } else if (recordStarted >= 0)
+        actualSpeed = celebrationStep(run, dt, (delta) => replay?.add(delta));
       else {
         const delta = dt * (now < slowUntil ? 0.65 : 1);
         if (delta > 0) replay?.add(delta);

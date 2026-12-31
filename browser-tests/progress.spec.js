@@ -55,7 +55,16 @@ test('a guest run survives a failed upload and becomes ranked after naming', asy
     expect(body.playerId).toBe(playerId);
     expect(body.secret).toBe(token);
     if (body.action === 'issue')
-      return route.fulfill({ headers, json: { ticket: { id: crypto.randomUUID(), seed: 1, expiresAt: new Date(Date.now()+86400000).toISOString() } } });
+      return route.fulfill({
+        headers,
+        json: {
+          ticket: {
+            id: crypto.randomUUID(),
+            seed: 1,
+            expiresAt: new Date(Date.now() + 86400000).toISOString(),
+          },
+        },
+      });
     if (body.action === 'run') {
       if (missingNetwork)
         return route.fulfill({ status: 503, headers, json: { error: 'Offline fixture' } });
@@ -114,7 +123,9 @@ test('a guest run survives a failed upload and becomes ranked after naming', asy
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Account recovery' }).click();
   await page.getByRole('button', { name: 'Show my recovery code' }).click();
-  await expect(page.getByRole('textbox', { name: 'My recovery code' })).toHaveValue(playerId + '.' + token);
+  await expect(page.getByRole('textbox', { name: 'My recovery code' })).toHaveValue(
+    playerId + '.' + token,
+  );
   await page.getByRole('button', { name: 'Hide recovery code' }).click();
   await expect(page.getByRole('textbox', { name: 'My recovery code' })).toHaveCount(0);
 });

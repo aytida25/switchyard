@@ -144,12 +144,17 @@ Deno.serve(async (request) => {
       if (typeof body.runId !== 'string' || !uuid.test(body.runId))
         return respond({ error: 'Invalid run ID' }, 400);
       const proof = body.proof;
-      if (!proof || ![1, 2, 3, 4].includes(proof.version) ||
-          (proof.version === 4 && !validFixedTrace(proof)))
+      if (
+        !proof ||
+        ![1, 2, 3, 4].includes(proof.version) ||
+        (proof.version === 4 && !validFixedTrace(proof))
+      )
         return respond({ error: 'Run could not be verified' }, 422);
       const claim = {
-        runId: body.runId, version: proof.version,
-        seed: proof.seed, ticks: proof.ticks,
+        runId: body.runId,
+        version: proof.version,
+        seed: proof.seed,
+        ticks: proof.ticks,
       };
       // Authenticate and rate-limit before doing potentially expensive simulation.
       const authorization = await rpc('authorize', claim);
@@ -161,7 +166,13 @@ Deno.serve(async (request) => {
       if (!verified) return respond({ error: 'Run could not be verified' }, 422);
       // Canonical input digest prevents the same exact trace being rewarded
       // again under a fresh run ID, including reordering JSON fields.
-      const proofHash = await digest(JSON.stringify(proof.version === 4 ? [4, proof.seed, proof.ticks, proof.switches] : [proof.seed, proof.events]));
+      const proofHash = await digest(
+        JSON.stringify(
+          proof.version === 4
+            ? [4, proof.seed, proof.ticks, proof.switches]
+            : [proof.seed, proof.events],
+        ),
+      );
       data = {
         ...claim,
         proofHash,

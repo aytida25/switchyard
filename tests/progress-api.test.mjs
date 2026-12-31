@@ -81,14 +81,18 @@ test('progress API verifies an unnamed run, hashes secrets and sends only verifi
     (await send({ action: 'purchase', playerId, secret, trainId: 'unknown' })).status,
     400,
   );
-  const fixed = createRun(55), compact = createFixedRecorder(fixed.seed);
+  const fixed = createRun(55),
+    compact = createFixedRecorder(fixed.seed);
   while (!fixed.dead) {
     compact.add(FIXED_DT);
     step(fixed, FIXED_DT);
     fixed.events.length = 0;
   }
   const fixedProof = compact.complete(fixed);
-  assert.equal((await send({ action: 'run', playerId, secret, runId, proof: fixedProof })).status, 200);
+  assert.equal(
+    (await send({ action: 'run', playerId, secret, runId, proof: fixedProof })).status,
+    200,
+  );
   const fixedRequest = JSON.parse(calls.at(-1).options.body);
   assert.equal(fixedRequest.p_data.version, 4);
   assert.equal(fixedRequest.p_data.seed, 55);

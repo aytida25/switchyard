@@ -123,7 +123,8 @@ export function validFixedTrace(trace) {
     trace.ticks > MAX_FIXED_TICKS ||
     !Array.isArray(trace.switches) ||
     trace.switches.length > MAX_FIXED_SWITCHES
-  ) return false;
+  )
+    return false;
   let previous = 0;
   for (const tick of trace.switches) {
     if (!Number.isInteger(tick) || tick < previous || tick > trace.ticks) return false;
@@ -151,11 +152,21 @@ export function restoreFixedTrace(trace) {
 }
 
 function verifyFixedReplay(proof) {
-  if (typeof proof.retired !== 'boolean' || !Number.isSafeInteger(proof.score) ||
-      proof.score < 0 || !Number.isSafeInteger(proof.distance) || proof.distance <= 0)
+  if (
+    typeof proof.retired !== 'boolean' ||
+    !Number.isSafeInteger(proof.score) ||
+    proof.score < 0 ||
+    !Number.isSafeInteger(proof.distance) ||
+    proof.distance <= 0
+  )
     return null;
   const run = restoreFixedTrace(proof);
-  if (!run || run.dead === proof.retired || run.score !== proof.score ||
-      distanceMeters(run) !== proof.distance) return null;
+  if (
+    !run ||
+    run.dead === proof.retired ||
+    run.score !== proof.score ||
+    distanceMeters(run) !== proof.distance
+  )
+    return null;
   return { score: run.score, stage: run.stage + 1, distance: proof.distance };
 }
