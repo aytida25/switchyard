@@ -15,7 +15,7 @@ The database script is additive. The previous leaderboard tables and endpoint re
 
 Old locally stored best distances cannot be reconstructed as verified runs. They stay local. The previous client cannot update a migrated player's new ledger, so players should reload after release.
 
-## Limits and later work
+## Phase 1a limitations (superseded by the completion section below)
 
 - A current, unfinished run abandoned by closing/reloading the page is not finalized; only completed or deliberately ended runs are submitted. An offline queue can be lost if the browser's data is erased or refuses storage.
 - Password/account linking or a recovery flow is a separate step. Device secrets must never be shared publicly. A migrated player retains their existing game on the same browser.
@@ -29,3 +29,12 @@ Old locally stored best distances cannot be reconstructed as verified runs. They
 2. Generate a migration for the reviewed `supabase/phase1-progress.sql` using the target project's Supabase migration tooling. Apply it to the target only with owner approval.
 3. Deploy the separate `progress` Edge Function (JWT gateway verification disabled; the Function and database check the player's independent secret). Verify a test guest, profile publication, idempotent run and purchase, and leaderboard privacy using non-production fixtures/staging.
 4. Merge the frontend pull request after backend readiness. The existing frontend uses the old endpoint until this step. Roll back by reverting the frontend if needed; leave data intact.
+
+## Phase 1 completion: reliability and ranked integrity
+
+- Account recovery: a player can reveal/copy a private recovery code from Account recovery and restore that same profile on a second device. The server checks the existing identity; recovery never creates a new account. Require explicit replacement and synced pending changes before switching. Accounts are not merged. If a deleted identity is rejected, the player can explicitly start a new guest, without importing its old wallet or best.
+- Interrupted normal runs: save a fixed-step trace locally approximately every two seconds, on pause and page hide. Reload restores the latest valid interrupted run paused; the player can resume or voluntarily end it. The stable run ID protects against duplicate credit. Browser-storage loss, simultaneous tabs, and abrupt process termination still impose limits.
+- Version 4 uses a 30Hz deterministic simulation, compact switch-tick positions and a 45-minute simulation cap (ends cleanly at the cap). The server reconstructs distance and points, not trusting the client totals. Rendering and slow-motion remain independent. Ghost Train remains local practice.
+- One server-issued unpredictable ticket is cached ahead of time for immediate play, including one offline ranked run. A first-time offline guest or player without a ticket can play unranked practice, with no spendable points or ranked best. Reconnect to replenish tickets. Tickets expire after seven days. A run's verified duration cannot substantially exceed the ticket's elapsed wall time. Each player may issue or authorize up to 30 requests per minute.
+- This is stronger integrity, not complete bot prevention: skilled scripted inputs can still pass replay verification, and identity-specific limits are not an IP-level abuse solution. Previously queued v1–3 proofs remain accepted for 14 days after migration; the older unauthenticated leaderboard write RPCs are frozen immediately. Existing records remain readable. Fresh v4 guests cannot import arbitrary local garage points; legacy clients retain their migration allowance for the same 14 days.
+- Deploy in this order **after owner approval**: apply `supabase/phase1-finish.sql` as a new migration, deploy the updated `progress` function, verify the live API's issue/state/authorization behavior using an isolated test guest only with approval, then merge the web PR. Keep the old frontend until backend readiness. A cached older page continues to submit v1–3 proofs during the upgrade window. Do not delete historical ledger rows during rollback.

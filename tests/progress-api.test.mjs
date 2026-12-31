@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRun, step } from '../src/simulation.mjs';
-import { createReplayRecorder } from '../src/replay.mjs';
+import { createReplayRecorder, createFixedRecorder, FIXED_DT } from '../src/replay.mjs';
 
 test('progress API verifies an unnamed run, hashes secrets and sends only verified metrics', async (t) => {
   const oldDeno = globalThis.Deno,
@@ -21,6 +21,8 @@ test('progress API verifies an unnamed run, hashes secrets and sends only verifi
   };
   globalThis.fetch = async (url, options) => {
     calls.push({ url, options });
+    const body = options.body ? JSON.parse(options.body) : {};
+    if (body.p_action === 'authorize') return new Response(JSON.stringify({ ok: true }));
     return new Response(
       url.includes('/rpc/')
         ? JSON.stringify({ profile: { nickname: '' }, garage: {}, revision: 0 })
@@ -79,6 +81,28 @@ test('progress API verifies an unnamed run, hashes secrets and sends only verifi
     (await send({ action: 'purchase', playerId, secret, trainId: 'unknown' })).status,
     400,
   );
+  const fixed = createRun(55),
+    compact = createFixedRecorder(fixed.seed);
+  while (!fixed.dead) {
+    compact.add(FIXED_DT);
+    step(fixed, FIXED_DT);
+    fixed.events.length = 0;
+  }
+  const fixedProof = compact.complete(fixed);
+  assert.equal(
+    (await send({ action: 'run', playerId, secret, runId, proof: fixedProof })).status,
+    200,
+  );
+  const fixedRequest = JSON.parse(calls.at(-1).options.body);
+  assert.equal(fixedRequest.p_data.version, 4);
+  assert.equal(fixedRequest.p_data.seed, 55);
+  assert.equal(fixedRequest.p_data.ticks, fixedProof.ticks);
+  assert.equal(JSON.parse(calls.at(-2).options.body).p_action, 'authorize');
+  assert.equal((await send({ action: 'issue', playerId, secret })).status, 200);
+  const issuance = JSON.parse(calls.at(-1).options.body);
+  assert.equal(issuance.p_action, 'issue');
+  assert.match(issuance.p_data.runId, /^[a-f0-9-]{36}$/);
+  assert(Number.isInteger(issuance.p_data.seed));
   const list = await handle(
     new Request('https://example.invalid/functions/v1/progress', { headers: { apikey: 'public' } }),
   );

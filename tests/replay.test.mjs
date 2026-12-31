@@ -101,3 +101,42 @@ test('voluntarily ending a live run produces a verified retirement, not a fake c
   assert.equal(verifyReplay({ ...proof, version: 2 }), null);
   assert.equal(verifyReplay({ ...proof, score: proof.score + 1 }), null);
 });
+
+test('compact replay survives a checkpoint and supports a long deterministic run', async () => {
+  const { createFixedRecorder, FIXED_DT, restoreFixedTrace, MAX_FIXED_TICKS } =
+    await import('../src/replay.mjs');
+  let run = createRun(12345);
+  let trace = createFixedRecorder(run.seed);
+  for (let i = 0; i < MAX_FIXED_TICKS; i++) {
+    const part = section(run.seed, run.target);
+    const wanted = part.safe || part.cargo || 1;
+    if (run.selection !== wanted) {
+      choose(run);
+      trace.add(0);
+    }
+    trace.add(FIXED_DT);
+    step(run, FIXED_DT);
+    run.events.length = 0;
+    assert(!run.dead, 'safe route should survive');
+    if (i === 2000) {
+      const saved = JSON.parse(JSON.stringify(trace.checkpoint()));
+      const restored = restoreFixedTrace(saved);
+      assert.equal(restored.d, run.d);
+      assert.equal(restored.score, run.score);
+      run = restored;
+      trace = createFixedRecorder(run.seed, saved);
+    }
+  }
+  const proof = trace.complete(run, true);
+  assert.equal(proof.version, 4);
+  assert.equal(proof.ticks, MAX_FIXED_TICKS);
+  assert(JSON.stringify(proof).length < 100000);
+  assert.deepEqual(verifyReplay(proof), {
+    score: run.score,
+    distance: distanceMeters(run),
+    stage: run.stage + 1,
+  });
+  assert.equal(verifyReplay({ ...proof, ticks: MAX_FIXED_TICKS + 1 }), null);
+  assert.equal(verifyReplay({ ...proof, score: proof.score + 1 }), null);
+  assert.equal(verifyReplay({ ...proof, switches: [2, 1] }), null);
+});

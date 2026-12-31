@@ -37,6 +37,7 @@ export function createReplayRecorder(seed, invincible) {
 }
 
 export function verifyReplay(proof) {
+  if (proof?.version === 4) return verifyFixedReplay(proof);
   if (
     !proof ||
     ![1, REPLAY_VERSION, 3].includes(proof.version) ||
@@ -73,4 +74,99 @@ export function verifyReplay(proof) {
   if (distance <= 0 || (proof.version >= REPLAY_VERSION && proof.distance !== distance))
     return null;
   return { score: run.score, stage: run.stage + 1, distance };
+}
+
+// Fixed-step proofs contain only the number of elapsed simulation ticks and
+// the positions of switch inputs. Rendering cadence and slow motion are not
+// part of the proof. Keep legacy readers for already queued runs.
+export const FIXED_DT = 1 / 30;
+export const MAX_FIXED_TICKS = 30 * 60 * 45;
+export const MAX_FIXED_SWITCHES = 20000;
+export function createFixedRecorder(seed, saved = null) {
+  let ticks = saved?.ticks ?? 0;
+  const switches = [...(saved?.switches ?? [])];
+  let eligible = true;
+  return {
+    add(delta) {
+      if (delta === 0) {
+        if (switches.length >= MAX_FIXED_SWITCHES) eligible = false;
+        if (eligible) switches.push(ticks);
+      } else {
+        ticks++;
+        if (ticks > MAX_FIXED_TICKS) eligible = false;
+      }
+    },
+    checkpoint() {
+      return eligible ? { version: 4, seed, ticks, switches: [...switches] } : null;
+    },
+    complete(run, retired = false) {
+      if (!eligible || (!run.dead && !retired) || run.invincible || distanceMeters(run) <= 0)
+        return null;
+      return {
+        ...this.checkpoint(),
+        retired: !run.dead,
+        score: run.score,
+        distance: distanceMeters(run),
+      };
+    },
+  };
+}
+
+export function validFixedTrace(trace) {
+  if (
+    trace?.version !== 4 ||
+    !Number.isInteger(trace.seed) ||
+    trace.seed < 0 ||
+    trace.seed > 0xffffffff ||
+    !Number.isInteger(trace.ticks) ||
+    trace.ticks < 0 ||
+    trace.ticks > MAX_FIXED_TICKS ||
+    !Array.isArray(trace.switches) ||
+    trace.switches.length > MAX_FIXED_SWITCHES
+  )
+    return false;
+  let previous = 0;
+  for (const tick of trace.switches) {
+    if (!Number.isInteger(tick) || tick < previous || tick > trace.ticks) return false;
+    previous = tick;
+  }
+  return true;
+}
+
+export function restoreFixedTrace(trace) {
+  if (!validFixedTrace(trace)) return null;
+  const run = createRun(trace.seed);
+  let index = 0;
+  for (let tick = 0; tick <= trace.ticks; tick++) {
+    while (trace.switches[index] === tick) {
+      if (!choose(run)) return null;
+      index++;
+    }
+    run.events.length = 0;
+    if (tick === trace.ticks) break;
+    if (run.dead) return null;
+    step(run, FIXED_DT);
+  }
+  run.events.length = 0;
+  return run;
+}
+
+function verifyFixedReplay(proof) {
+  if (
+    typeof proof.retired !== 'boolean' ||
+    !Number.isSafeInteger(proof.score) ||
+    proof.score < 0 ||
+    !Number.isSafeInteger(proof.distance) ||
+    proof.distance <= 0
+  )
+    return null;
+  const run = restoreFixedTrace(proof);
+  if (
+    !run ||
+    run.dead === proof.retired ||
+    run.score !== proof.score ||
+    distanceMeters(run) !== proof.distance
+  )
+    return null;
+  return { score: run.score, stage: run.stage + 1, distance: proof.distance };
 }

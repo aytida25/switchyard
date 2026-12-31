@@ -9,11 +9,11 @@ function getCamera() {
     return 'dynamic';
   }
 }
-export function useSwitchyard({ cloudGarage = false, initialGarage = null, onCompleted } = {}) {
+export function useSwitchyard(controllerOptions = {}) {
   const canvasRef = useRef(null),
     controller = useRef(null),
     cameraRef = useRef(getCamera());
-  const options = useRef({ cloudGarage, initialGarage, onCompleted });
+  const options = useRef(controllerOptions);
   const [state, setState] = useState(initialSnapshot);
   const [cinematic, setCinematic] = useState(cameraRef.current),
     [rendererMode, setRendererMode] = useState('3D');

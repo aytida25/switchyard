@@ -14,7 +14,7 @@ import { createCanvasRenderer } from './renderer.mjs';
 import { createSound } from './sound.mjs';
 import { CRASH_DURATION } from './crash.mjs';
 import { RECORD_DURATION, celebrationStep } from './record.mjs';
-import { createReplayRecorder } from './replay.mjs';
+import { createReplayRecorder, createFixedRecorder, FIXED_DT, MAX_FIXED_TICKS } from './replay.mjs';
 import { readGarage, saveGarage, earnPoints, chooseTrain } from './shop.mjs';
 const read = (key, fallback) => {
   try {
@@ -45,6 +45,9 @@ export const initialSnapshot = {
   garage: { balance: 0, owned: ['golden'], selected: 'golden' },
   earned: 0,
   wreckCount: 0,
+  practice: false,
+  recovered: false,
+  checkpointFailed: false,
   bestDistance: 0,
   stage: 1,
   stageName: 'Forest',
@@ -71,10 +74,18 @@ export function createGameController(
     cloudGarage = false,
     onCompleted = () => null,
     initialGarage = null,
+    bestStorageKey = 'switchyard-distance-best-v1',
+    initialBest = 0,
+    checkpoint = null,
+    takeTicket = null,
+    canStart = null,
   } = {},
 ) {
-  const savedBest = Number(read('switchyard-distance-best-v1', 0));
-  let best = Number.isSafeInteger(savedBest) ? Math.max(0, savedBest) : 0,
+  const savedBest = Number(read(bestStorageKey, 0));
+  let best = Math.max(
+      Number.isSafeInteger(savedBest) ? Math.max(0, savedBest) : 0,
+      Number.isSafeInteger(initialBest) ? initialBest : 0,
+    ),
     persistedBest = best,
     startingBest = best,
     recordCelebrated = false,
@@ -102,7 +113,27 @@ export function createGameController(
     replay = null,
     completedReplay = null,
     completedRunId = null;
-  run.trainModel = garage.selected;
+  let fixedTicks = 0,
+    accumulator = 0,
+    runId = null,
+    ranked = false,
+    recovered = false,
+    checkpointFailed = false,
+    lastCheckpoint = 0;
+  const saved = checkpoint?.load();
+  if (saved) {
+    run = saved.run;
+    fixedTicks = saved.trace.ticks;
+    runId = saved.id;
+    ranked = Boolean(saved.ranked);
+    recovered = true;
+    mode = 'paused';
+    replay = createFixedRecorder(run.seed, saved.trace);
+    best = Math.max(best, ranked ? distanceMeters(run) : 0);
+    startingBest = best;
+    recordCelebrated = true;
+  }
+  run.trainModel = saved?.trainModel ?? garage.selected;
   const renderer = rendererFactory(canvas),
     audio = soundFactory(sound, music);
   audio.setMode(mode, document.hidden);
@@ -123,7 +154,7 @@ export function createGameController(
             : ' · CLEAR');
     const p = pace(run.speed);
     if (best !== persistedBest) {
-      write('switchyard-distance-best-v1', best);
+      write(bestStorageKey, best);
       persistedBest = best;
     }
     onChange({
@@ -136,6 +167,9 @@ export function createGameController(
       garage,
       earned,
       wreckCount,
+      practice: cloudGarage && !ranked && !run.invincible && mode !== 'ready',
+      recovered,
+      checkpointFailed,
       bestDistance: best,
       stage: run.stage + 1,
       stageName: STAGES[run.stage % STAGES.length],
@@ -167,13 +201,30 @@ export function createGameController(
     audio.setMode(mode, document.hidden);
   }
   function start() {
+    if (cloudGarage && !run.invincible && canStart && !canStart()) return;
+    if (mode === 'running' || mode === 'paused') return;
     finishRecord();
     audio.unlock();
-    run = createRun(nextSeed++, { invincible: run.invincible });
+    const invincible = run.invincible;
+    const ticket = cloudGarage && !invincible ? takeTicket?.() : null;
+    ranked = Boolean(ticket);
+    runId = cloudGarage && !invincible ? (ticket?.id ?? crypto.randomUUID()) : null;
+    run = createRun(
+      ticket?.seed ?? (cloudGarage ? crypto.getRandomValues(new Uint32Array(1))[0] : nextSeed++),
+      { invincible },
+    );
+    accumulator = 0;
+    fixedTicks = 0;
+    recovered = false;
+    checkpointFailed = false;
+    lastCheckpoint = 0;
     run.trainModel = garage.selected;
     earned = 0;
     wreckCount = 0;
-    replay = createReplayRecorder(run.seed, run.invincible);
+    replay =
+      cloudGarage && !run.invincible
+        ? createFixedRecorder(run.seed)
+        : createReplayRecorder(run.seed, run.invincible);
     completedReplay = null;
     completedRunId = null;
     renderer.reset();
@@ -187,28 +238,44 @@ export function createGameController(
     feedback = '';
     last = performance.now();
     show('running');
+    saveCheckpoint();
     cue('switch');
+  }
+  function saveCheckpoint() {
+    if (!checkpoint || !runId || !replay || run.dead) return;
+    const trace = replay.checkpoint();
+    if (trace) {
+      checkpointFailed = !checkpoint.save({ id: runId, ranked, trace, trainModel: run.trainModel });
+    } else {
+      checkpointFailed = true;
+      checkpoint.clear(runId);
+    }
+    lastCheckpoint = now;
   }
   function settleRun(retired = false) {
     if (!replay) return;
-    completedReplay = replay.complete(run, retired);
+    completedReplay = !cloudGarage || ranked ? replay.complete(run, retired) : null;
     replay = null;
-    earned = run.invincible ? 0 : run.score;
+    earned = run.invincible || (cloudGarage && !ranked) ? 0 : run.score;
     if (!cloudGarage) garage = saveGarage(earnPoints(garage, run.score, run.invincible));
     // Persist the proof at impact or retirement, before rendering any
     // celebration/results UI. Starting a new run cannot delete the outbox.
     if (completedReplay && cloudGarage) {
       try {
-        completedRunId = onCompleted(completedReplay);
+        completedRunId = onCompleted(completedReplay, runId);
       } catch {
         completedRunId = null;
       }
     }
+    if (runId) checkpoint?.clear(runId);
+    runId = null;
   }
   function menu() {
     if (mode === 'paused') settleRun(true);
     finishRecord();
     run = createRun(nextSeed, { invincible: run.invincible });
+    recovered = false;
+    ranked = false;
     run.trainModel = garage.selected;
     earned = 0;
     wreckCount = 0;
@@ -265,9 +332,11 @@ export function createGameController(
     if (mode === 'running') {
       finishRecord();
       feedback = '';
+      saveCheckpoint();
       show('paused');
     } else if (mode === 'paused') {
       audio.unlock();
+      recovered = false;
       last = performance.now();
       show('running');
     }
@@ -293,7 +362,7 @@ export function createGameController(
     renderer.burst(trainX(run), run.d, count, type, now);
   }
   function updateDistanceBest() {
-    if (run.invincible) return;
+    if (run.invincible || (cloudGarage && !ranked)) return;
     const distance = distanceMeters(run);
     if (distance > best) {
       best = distance;
@@ -364,7 +433,59 @@ export function createGameController(
     }
     let actualSpeed = run.speed * (now < slowUntil ? 0.65 : 1);
     if (mode === 'running') {
-      if (recordStarted >= 0) actualSpeed = celebrationStep(run, dt, (delta) => replay?.add(delta));
+      if (cloudGarage && !run.invincible) {
+        const celebrating = recordStarted >= 0;
+        const factor = celebrating ? Math.min(0.22, 1.65 / run.speed) : now < slowUntil ? 0.65 : 1;
+        actualSpeed = run.speed * factor;
+        accumulator += dt * factor;
+        while (accumulator >= FIXED_DT && mode === 'running') {
+          let probe = null;
+          if (celebrating) {
+            const next = section(run.seed, run.target);
+            if (
+              run.target * LENGTH + next.fork - run.d <
+              Math.max(6, run.speed * 1.2) + run.speed * FIXED_DT
+            ) {
+              accumulator = 0;
+              break;
+            }
+            probe = {
+              ...run,
+              locks: { ...run.locks },
+              lateLocks: { ...run.lateLocks },
+              events: [...run.events],
+            };
+            step(probe, FIXED_DT);
+            if (
+              probe.dead ||
+              probe.lastLock !== run.lastLock ||
+              probe.lastPass !== run.lastPass ||
+              probe.score !== run.score ||
+              probe.stage !== run.stage
+            ) {
+              accumulator = 0;
+              break;
+            }
+          }
+          accumulator -= FIXED_DT;
+          replay?.add(FIXED_DT);
+          fixedTicks++;
+          if (probe) Object.assign(run, probe);
+          else step(run, FIXED_DT);
+          updateDistanceBest();
+          if (run.events.length) processEvents();
+          if (mode === 'running' && fixedTicks >= MAX_FIXED_TICKS) {
+            // End at the proof limit instead of silently losing a great run.
+            finishRecord();
+            run.reason = 'Run time limit reached';
+            settleRun(true);
+            overAt = now;
+            show('over');
+          }
+        }
+        if (mode === 'running' && now - lastCheckpoint >= 2) saveCheckpoint();
+      } else if (recordStarted >= 0)
+        actualSpeed = celebrationStep(run, dt, (delta) => replay?.add(delta));
       else {
         const delta = dt * (now < slowUntil ? 0.65 : 1);
         if (delta > 0) replay?.add(delta);
@@ -458,6 +579,7 @@ export function createGameController(
     if (document.hidden && mode === 'running') pause();
     audio.setMode(mode, document.hidden);
   }
+  if (checkpoint) globalThis.addEventListener?.('pagehide', saveCheckpoint);
   document.addEventListener('keydown', keydown);
   document.addEventListener('visibilitychange', visibility);
   publish();
@@ -477,6 +599,7 @@ export function createGameController(
       if (disposed) return;
       disposed = true;
       cancelAnimationFrame(raf);
+      if (checkpoint) globalThis.removeEventListener?.('pagehide', saveCheckpoint);
       document.removeEventListener('keydown', keydown);
       document.removeEventListener('visibilitychange', visibility);
       renderer.dispose();
