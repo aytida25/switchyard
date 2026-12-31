@@ -1,4 +1,4 @@
-import { verifyReplay } from '../_shared/replay.mjs';
+import { validFixedTrace, verifyReplay } from '../_shared/replay.mjs';
 
 const origins = new Set([
   'https://aytida25.github.io',
@@ -97,10 +97,26 @@ Deno.serve(async (request) => {
     )
       return respond({ error: 'Invalid player credentials' }, 401);
     const action = body.action;
+    const secretHash = await digest(body.secret);
+    async function rpc(action: string, data: Record<string, unknown>) {
+      const result = await fetch(url + '/rest/v1/rpc/switchyard_progress_v2', {
+        method: 'POST',
+        headers: dbHeaders,
+        body: JSON.stringify({
+          p_player_id: body.playerId,
+          p_secret_hash: secretHash,
+          p_action: action,
+          p_data: data,
+        }),
+      });
+      if (!result.ok) throw new Error('Progress service unavailable');
+      return await result.json();
+    }
     let data: Record<string, unknown> = {};
     if (action === 'open') {
       const old = body.legacyGarage;
       data = {
+        clientVersion: body.clientVersion,
         legacyBalance: Number.isSafeInteger(old?.balance)
           ? Math.min(10000, Math.max(0, old.balance))
           : 0,
@@ -122,17 +138,32 @@ Deno.serve(async (request) => {
     } else if (action === 'purchase') {
       if (!fleet.has(body.trainId)) return respond({ error: 'Unknown train' }, 400);
       data = { trainId: body.trainId };
+    } else if (action === 'issue') {
+      data = { runId: crypto.randomUUID(), seed: crypto.getRandomValues(new Uint32Array(1))[0] };
     } else if (action === 'run') {
       if (typeof body.runId !== 'string' || !uuid.test(body.runId))
         return respond({ error: 'Invalid run ID' }, 400);
       const proof = body.proof;
+      if (!proof || ![1, 2, 3, 4].includes(proof.version) ||
+          (proof.version === 4 && !validFixedTrace(proof)))
+        return respond({ error: 'Run could not be verified' }, 422);
+      const claim = {
+        runId: body.runId, version: proof.version,
+        seed: proof.seed, ticks: proof.ticks,
+      };
+      // Authenticate and rate-limit before doing potentially expensive simulation.
+      const authorization = await rpc('authorize', claim);
+      if (authorization?.error)
+        return respond({ error: authorization.error }, authorization.status || 400);
+      if (authorization?.ok !== true)
+        return respond({ error: 'Progress service unavailable' }, 503);
       const verified = verifyReplay(proof);
       if (!verified) return respond({ error: 'Run could not be verified' }, 422);
       // Canonical input digest prevents the same exact trace being rewarded
       // again under a fresh run ID, including reordering JSON fields.
-      const proofHash = await digest(JSON.stringify([proof.seed, proof.events]));
+      const proofHash = await digest(JSON.stringify(proof.version === 4 ? [4, proof.seed, proof.ticks, proof.switches] : [proof.seed, proof.events]));
       data = {
-        runId: body.runId,
+        ...claim,
         proofHash,
         points: verified.score,
         distance: verified.distance,
@@ -141,18 +172,7 @@ Deno.serve(async (request) => {
     } else if (action !== 'state') {
       return respond({ error: 'Unknown action' }, 400);
     }
-    const result = await fetch(url + '/rest/v1/rpc/switchyard_progress', {
-      method: 'POST',
-      headers: dbHeaders,
-      body: JSON.stringify({
-        p_player_id: body.playerId,
-        p_secret_hash: await digest(body.secret),
-        p_action: action,
-        p_data: data,
-      }),
-    });
-    if (!result.ok) return respond({ error: 'Progress service unavailable' }, 503);
-    const snapshot = await result.json();
+    const snapshot = await rpc(action, data);
     if (snapshot?.error) return respond({ error: snapshot.error }, snapshot.status || 400);
     return respond(snapshot);
   } catch {

@@ -98,7 +98,7 @@ export function Leaderboard({ back, progress, profile }) {
 }
 
 export function ScoreSubmission({ state, profile, progress }) {
-  if (state.invincible) return <p className="score-status">Practice run · not ranked</p>;
+  if (state.invincible || state.practice) return <p className="score-status">Practice run · no ranked distance or spendable points</p>;
   if (!leaderboardConfigured || state.distance <= 0) return null;
   if (!state.completedReplay)
     return <p className="score-status">This run is not eligible for online ranking.</p>;

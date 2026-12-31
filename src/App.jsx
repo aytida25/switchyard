@@ -3,7 +3,9 @@ import { useSwitchyard } from './useSwitchyard.js';
 import { Leaderboard, ScoreSubmission } from './Leaderboard.jsx';
 import { ProfileButton, ProfileEditor } from './Profile.jsx';
 import { leaderboardConfigured, progressRequest } from './leaderboardClient.mjs';
-import { getOrCreatePlayer, createProgressStore } from './progress.mjs';
+import { getOrCreatePlayer, createProgressStore, restorePlayer, freshGuest } from './progress.mjs';
+import { createCheckpointStore, bestKey } from './checkpoint.mjs';
+import { Recovery } from './Recovery.jsx';
 import { Shop } from './Shop.jsx';
 import { formatDistance, formatPoints, trainFor } from './shop.mjs';
 import { readControls, saveControls, swipeDirection } from './controls.mjs';
@@ -113,7 +115,7 @@ function Hud({ state, pause, toggleCamera, cinematic, rendererMode }) {
             <strong>{formatDistance(state.bestDistance)}</strong>
           </div>
           <div className="stat run-points">
-            <span>{state.invincible ? 'PRACTICE POINTS' : 'POINTS'}</span>
+            <span>{state.invincible || state.practice ? 'PRACTICE POINTS' : 'POINTS'}</span>
             <strong>{formatPoints(state.points)}</strong>
           </div>
           {state.invincible && <small className="wreck-counter">{state.wreckCount} WRECKS</small>}
@@ -243,7 +245,10 @@ function StartMenu({
   controls,
   setControls,
   progress,
+  restore,
+  reset,
 }) {
+  const [recovery, setRecovery] = React.useState(false);
   const [shop, setShop] = React.useState(false);
   const [showProfile, setShowProfile] = React.useState(false);
   const [settings, setSettings] = React.useState(false);
@@ -261,6 +266,7 @@ function StartMenu({
     if (++taps.current.count >= 5) {
       taps.current = { count: 0, started: now };
       setShop(false);
+      setRecovery(false);
       setHelp(false);
       setLeaderboard(false);
       setShowProfile(false);
@@ -275,7 +281,7 @@ function StartMenu({
       <div className="menu-vignette" aria-hidden="true" />
       <div
         className="menu-panel"
-        data-menu-subview={showProfile || settings || help || leaderboard || cheats || shop}
+        data-menu-subview={showProfile || settings || help || leaderboard || cheats || shop || recovery}
       >
         <div className="menu-heading">
           <button className="menu-mark" aria-label="Switchyard logo" onClick={revealCheats}>
@@ -302,6 +308,8 @@ function StartMenu({
             }}
             back={() => setShowProfile(false)}
           />
+        ) : recovery ? (
+          <Recovery profile={profile} progress={progress} restore={restore} reset={reset} back={() => setRecovery(false)} />
         ) : settings ? (
           <SettingsPanel
             state={state}
@@ -390,9 +398,14 @@ function StartMenu({
             {progress?.pending > 0 && (
               <p className="score-status">{progress.pending} run(s) awaiting sync</p>
             )}
-            {progress?.lastError && !progress?.online && (
+            {progress?.unavailable ? (
+              <p className="score-status">Profile unavailable · restore it or start a new guest.</p>
+            ) : leaderboardConfigured && progress?.checked && !progress.rankedReady && !state.invincible ? (
+              <p className="score-status">Practice only until a ranked run is ready. No ranked distance or spendable points.</p>
+            ) : progress?.lastError && !progress?.online && (
               <p className="score-status">Playing offline · progress sync pending</p>
             )}
+            {leaderboardConfigured && <button className="menu-help-button" onClick={() => setRecovery(true)}>Account recovery</button>}
             <button className="garage-link" onClick={() => setShop(true)} aria-label="Train shop">
               <span
                 className="garage-color"
@@ -411,8 +424,8 @@ function StartMenu({
               <span>{state.invincible ? 'INVINCIBLE · BEST LOCKED' : 'BEST DISTANCE'}</span>
               <strong>{formatDistance(state.bestDistance)}</strong>
             </div>
-            <button className="menu-play" autoFocus onClick={onPlay}>
-              <span>Play</span>
+            <button className="menu-play" autoFocus onClick={onPlay} disabled={leaderboardConfigured && !progress?.checked && !state.invincible}>
+              <span>{leaderboardConfigured && !state.invincible && progress?.checked && !progress.rankedReady ? 'Practice' : 'Play'}</span>
               <PlayIcon />
             </button>
             <div className="menu-navigation">
@@ -460,7 +473,9 @@ function PauseMenu({ resume, menu, state, toggleSound, toggleMusic, profile, set
             <div className="dialog-mark" aria-hidden="true">
               <PauseIcon />
             </div>
-            <h2 id="paused-title">Paused</h2>
+            <h2 id="paused-title">{state.recovered ? 'Run recovered' : 'Paused'}</h2>
+            {state.recovered && <p className="run-detail">Continue from the last saved checkpoint.</p>}
+            {state.checkpointFailed && <p className="run-detail">This run cannot be saved on your device. Keep this page open.</p>}
             <AudioControls state={state} toggleSound={toggleSound} toggleMusic={toggleMusic} />
             <ProfileButton profile={profile} onClick={() => setEditing(true)} />
             <button className="primary" autoFocus onClick={resume}>
@@ -469,7 +484,7 @@ function PauseMenu({ resume, menu, state, toggleSound, toggleMusic, profile, set
             <button className="secondary" onClick={menu}>
               Main menu
             </button>
-            {!state.invincible && (
+            {!state.invincible && !state.practice && (
               <p className="run-detail">Ends this run and saves eligible distance and points.</p>
             )}
           </>
@@ -506,7 +521,7 @@ function GameOver({ state, start, menu, profile, progress }) {
         </div>
         <ScoreSubmission state={state} profile={profile} progress={progress} />
         <button className="primary" autoFocus onClick={start}>
-          Play again
+          {leaderboardConfigured && !progress?.rankedReady && !state.invincible ? 'Practice again' : 'Play again'}
         </button>
         <button className="secondary" onClick={menu}>
           Main menu
@@ -531,8 +546,8 @@ export default function App() {
       : null,
   );
   const onCompleted = React.useCallback(
-    (proof) => {
-      const id = progressStore?.enqueue(proof);
+    (proof, runId) => {
+      const id = progressStore?.enqueue(proof, runId);
       void progressStore?.sync();
       return id;
     },
@@ -556,8 +571,12 @@ export default function App() {
     updateGarage,
   } = useSwitchyard({
     cloudGarage: leaderboardConfigured,
-    initialGarage: progressStore?.snapshot()?.garage,
     onCompleted,
+    initialGarage: progressStore?.snapshot()?.garage ?? (progressStore ? { balance: 0, owned: ['golden'], selected: 'golden' } : null),
+    bestStorageKey: progressStore ? bestKey(profile.playerId) : undefined,
+    checkpoint: progressStore ? createCheckpointStore(profile.playerId) : null,
+    takeTicket: progressStore?.takeTicket,
+    canStart: progressStore?.canStart,
   });
   const purchaseTrain = progressStore ? progressStore.purchase : localPurchase;
   const setProfile = (updated) => {
@@ -659,6 +678,14 @@ export default function App() {
           controls={controls}
           setControls={setControls}
           progress={progress}
+          restore={async (code) => {
+            await restorePlayer(code, progressRequest);
+            location.reload();
+          }}
+          reset={() => {
+            freshGuest(profile);
+            location.reload();
+          }}
         />
       )}
       {state.celebration && (

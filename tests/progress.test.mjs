@@ -159,3 +159,60 @@ test('rejected run does not block valid later offline results', async () => {
   assert.equal(latest.pending, 0);
   assert.equal(backend.state().garage.balance, 4);
 });
+
+test('recover an existing identity on another device; never use open', async () => {
+  const { recoveryCode, restorePlayer, freshGuest } = await import('../src/progress.mjs');
+  const first = storage(), other = storage();
+  const player = getOrCreatePlayer(first);
+  const backend = server();
+  const store = createProgressStore({ storage: first, player, request: backend.request });
+  store.enqueue({ score: 22, distance: 1700 });
+  await store.sync();
+  const recalled = await restorePlayer(recoveryCode(player), (body) => {
+    assert.equal(body.action, 'state');
+    assert.equal(body.secret, player.secret);
+    return backend.request(body);
+  }, other);
+  assert.equal(recalled.playerId, player.playerId);
+  assert.equal(cachedProgress(player.playerId, other).garage.balance, 22);
+  await assert.rejects(restorePlayer(recoveryCode(player), async () => {
+    throw Object.assign(new Error('Not recognized'), { status: 401 });
+  }, other));
+  assert.equal(getOrCreatePlayer(other).playerId, player.playerId);
+  const newGuest = freshGuest(player, other);
+  assert.notEqual(newGuest.playerId, player.playerId);
+  assert.equal(cachedProgress(player.playerId, other), null);
+  assert.equal(newGuest.nickname, '');
+});
+
+test('ranked ticket is prefetched, consumed once offline, and forgotten on deleted profile', async () => {
+  const device = storage(), player = getOrCreatePlayer(device), backend = server();
+  let deleted = false, offline = false, view, issued = 0;
+  const store = createProgressStore({
+    storage: device, player, changed: (next) => { view = next; },
+    request: async (body) => {
+      if (deleted) throw Object.assign(new Error('Not recognized'), { status: 401 });
+      if (offline) throw new Error('Offline');
+      if (body.action === 'issue') {
+        issued++;
+        return { ticket: { id: crypto.randomUUID(), seed: 123, expiresAt: new Date(Date.now()+60000).toISOString() } };
+      }
+      return backend.request(body);
+    },
+  });
+  await store.sync();
+  assert.equal(view.rankedReady, true);
+  offline = true;
+  const ticket = store.takeTicket();
+  assert.equal(ticket.seed, 123);
+  assert.equal(store.takeTicket(), null);
+  await store.sync();
+  assert.equal(issued, 1);
+  offline = false;
+  await store.sync();
+  assert.equal(view.rankedReady, true);
+  deleted = true;
+  await store.sync();
+  assert.equal(view.unavailable, true);
+  assert.equal(store.takeTicket(), null);
+});

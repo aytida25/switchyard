@@ -1942,3 +1942,19 @@ canvas {
     grid-row: 5;
   }
 }
+
+.recovery-form {
+  display: grid;
+  gap: 10px;
+}
+.recovery-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-transform: none;
+}
+.menu-help .recovery-confirm input {
+  width: auto;
+  flex: none;
+  accent-color: #e9b956;
+}
