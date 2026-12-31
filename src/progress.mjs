@@ -314,7 +314,7 @@ export function createProgressStore({
         lastError = 'Device storage unavailable. Keep this page open until the run syncs.';
     } catch (error) {
       online = false;
-      unavailable = error.status === 401 && /player credentials|not recognized/i.test(error.message);
+      unavailable = error.status === 401 && /credentials|not recognized/i.test(error.message);
       if (unavailable) {
         volatileTicket = null;
         try {

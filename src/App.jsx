@@ -560,7 +560,7 @@ function GameOver({ state, start, menu, profile, progress }) {
         </p>
         <div className="wallet-earned">
           <strong>{formatPoints(state.points)}</strong>{' '}
-          {state.practice || state.invincible ? 'practice points · not spendable' : 'earned this run'}
+          {state.practice || state.invincible ? 'practice points only' : 'earned this run'}
           {state.earned > 0 && !leaderboardConfigured ? ' · added to your shop balance' : ''}
         </div>
         <ScoreSubmission state={state} profile={profile} progress={progress} />
