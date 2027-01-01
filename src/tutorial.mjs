@@ -5,9 +5,18 @@ export const TUTORIAL_JUNCTIONS = 4;
 
 const LESSONS = [
   { title: 'Read the oncoming train', detail: 'The clear branch avoids the incoming locomotive.' },
-  { title: 'Choose the next branch', detail: 'Switch before the rails split. A locked train stays on its route.' },
-  { title: 'Collect bonus cargo', detail: 'Both branches are clear. The cargo branch earns extra points.' },
-  { title: 'Recognize the amber crossing', detail: 'Amber is a timed risk. Choose the clear branch to stay safe.' },
+  {
+    title: 'Choose the next branch',
+    detail: 'Switch before the rails split. A locked train stays on its route.',
+  },
+  {
+    title: 'Collect bonus cargo',
+    detail: 'Both branches are clear. The cargo branch earns extra points.',
+  },
+  {
+    title: 'Recognize the amber crossing',
+    detail: 'Amber is a timed risk. Choose the clear branch to stay safe.',
+  },
 ];
 
 export function tutorialGoal(run) {
@@ -18,10 +27,15 @@ export function tutorialGoal(run) {
 
 export function tutorialGuide(run) {
   const goal = tutorialGoal(run);
-  if (!goal) return {
-    lesson: TUTORIAL_JUNCTIONS, total: TUTORIAL_JUNCTIONS, side: 0, selected: true,
-    title: 'Clear the final junction', detail: 'Keep going. Your practice is almost complete.',
-  };
+  if (!goal)
+    return {
+      lesson: TUTORIAL_JUNCTIONS,
+      total: TUTORIAL_JUNCTIONS,
+      side: 0,
+      selected: true,
+      title: 'Clear the final junction',
+      detail: 'Keep going. Your practice is almost complete.',
+    };
   return {
     lesson: run.target + 1,
     total: TUTORIAL_JUNCTIONS,

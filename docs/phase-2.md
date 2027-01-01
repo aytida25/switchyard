@@ -10,13 +10,13 @@ The player fantasy is operating a fast locomotive: read a junction, choose a
 branch before the switch locks, then watch the train commit. Skill comes from
 reading ahead and weighing optional rewards, not operating a menu.
 
-| Elapsed time (target, not a forced timer) | Player experience | Design intent |
-| --- | --- | --- |
-| 0–15 s | Clear main menu; Play remains the obvious action. Account recovery is under Settings. A player can open How to play without registering. | Respect returning players; avoid clutter and mandatory sign-up. |
-| 15–75 s | Optional guided practice on real railway geometry. Four lessons: right safe branch, left safe branch, bonus cargo, amber crossing. | Learn both directions and read track colors; use the same tap/swipe/keyboard controls as ranked games. |
-| 75–120 s | Complete practice and return to the main menu. Start a normal run, no forced tutorial. | Clearly distinguish training from ranked runs; no practice points are spendable. |
-| 2–3 min | Play normal routes; observe the first district transition and increasing pace. A short failed run is an understandable learning attempt. | Recognize progress in distance, not just points. |
-| 3–5 min | Retry, improve distance, experiment with safe bonus cargo and amber risk. Check the personal best or garage after the run. | Encourage one more run without forcing purchases or account creation. |
+| Elapsed time (target, not a forced timer) | Player experience                                                                                                                        | Design intent                                                                                          |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 0–15 s                                    | Clear main menu; Play remains the obvious action. Account recovery is under Settings. A player can open How to play without registering. | Respect returning players; avoid clutter and mandatory sign-up.                                        |
+| 15–75 s                                   | Optional guided practice on real railway geometry. Four lessons: right safe branch, left safe branch, bonus cargo, amber crossing.       | Learn both directions and read track colors; use the same tap/swipe/keyboard controls as ranked games. |
+| 75–120 s                                  | Complete practice and return to the main menu. Start a normal run, no forced tutorial.                                                   | Clearly distinguish training from ranked runs; no practice points are spendable.                       |
+| 2–3 min                                   | Play normal routes; observe the first district transition and increasing pace. A short failed run is an understandable learning attempt. | Recognize progress in distance, not just points.                                                       |
+| 3–5 min                                   | Retry, improve distance, experiment with safe bonus cargo and amber risk. Check the personal best or garage after the run.               | Encourage one more run without forcing purchases or account creation.                                  |
 
 ### Guided practice design
 
@@ -64,12 +64,12 @@ reaction times; they identify the urgency of onboarding and speed calibration.
 
 ## Next milestones (separate reviewable changes)
 
-| Milestone | Design and implementation | Validation |
-| --- | --- | --- |
-| 2.2 Difficulty and speed | Measure human reaction time and run-length distribution; tune speed ramp and minimum readable decision window. | No sudden spikes; consistent reaction windows, compare baseline and candidate on fixed seeds. |
-| 2.3 Track generation and collision fairness | Constrain unfair sequences, provide safe branches, validate collision envelopes and timing; introduce patterns only where readable. | Seeded stress suite, safe-route completion, near-miss checks, deterministic versioned rules. |
-| 2.4 Camera, controls and feedback | Readable approach framing, predictable tap/swipe/keyboard, clear crash reasons, risk/reward signals. | Phone portrait/landscape, 2D fallback, desktop, reduced-motion checks. |
-| 2.5 Playtesting and balancing | Test with first-time and returning players; tune reward pacing with score/shop data. | Record first-clear rate, sessions, failure reasons, and time-to-first-record from consented playtests. |
+| Milestone                                   | Design and implementation                                                                                                           | Validation                                                                                             |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 2.2 Difficulty and speed                    | Measure human reaction time and run-length distribution; tune speed ramp and minimum readable decision window.                      | No sudden spikes; consistent reaction windows, compare baseline and candidate on fixed seeds.          |
+| 2.3 Track generation and collision fairness | Constrain unfair sequences, provide safe branches, validate collision envelopes and timing; introduce patterns only where readable. | Seeded stress suite, safe-route completion, near-miss checks, deterministic versioned rules.           |
+| 2.4 Camera, controls and feedback           | Readable approach framing, predictable tap/swipe/keyboard, clear crash reasons, risk/reward signals.                                | Phone portrait/landscape, 2D fallback, desktop, reduced-motion checks.                                 |
+| 2.5 Playtesting and balancing               | Test with first-time and returning players; tune reward pacing with score/shop data.                                                | Record first-clear rate, sessions, failure reasons, and time-to-first-record from consented playtests. |
 
 Rule changes in 2.2 and 2.3 require a replay-version and backend compatibility
 plan before release. This milestone intentionally changes no ranked physics,

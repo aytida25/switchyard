@@ -496,19 +496,25 @@ function StartMenu({
 }
 function TutorialGuide({ lesson, controls }) {
   const direction = lesson.side < 0 ? 'left' : 'right';
-  const status = lesson.side === 0
-    ? 'Keep going'
-    : lesson.selected
-      ? (direction === 'left' ? 'Left branch selected' : 'Right branch selected')
-      : (controls === 'swipe' ? 'Swipe ' + direction : 'Tap to switch ' + direction) +
-        ' · or press ' + (lesson.side < 0 ? '←' : '→');
+  const status =
+    lesson.side === 0
+      ? 'Keep going'
+      : lesson.selected
+        ? direction === 'left'
+          ? 'Left branch selected'
+          : 'Right branch selected'
+        : (controls === 'swipe' ? 'Swipe ' + direction : 'Tap to switch ' + direction) +
+          ' · or press ' +
+          (lesson.side < 0 ? '←' : '→');
   return (
     <aside className="training-guide" aria-label="Guided practice" aria-live="polite">
       <div className={'training-arrow' + (lesson.selected ? ' selected' : '')} aria-hidden="true">
         {lesson.selected ? '✓' : lesson.side < 0 ? '←' : '→'}
       </div>
       <div className="training-copy">
-        <small>PRACTICE · {lesson.lesson}/{lesson.total}</small>
+        <small>
+          PRACTICE · {lesson.lesson}/{lesson.total}
+        </small>
         <strong>{lesson.title}</strong>
         <p>{lesson.detail}</p>
         <b>{status}</b>

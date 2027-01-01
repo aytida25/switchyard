@@ -217,7 +217,10 @@ export function createGameController(
     ranked = Boolean(ticket);
     runId = cloudGarage && !invincible && !training ? (ticket?.id ?? crypto.randomUUID()) : null;
     run = createRun(
-      training ? TUTORIAL_SEED : ticket?.seed ?? (cloudGarage ? crypto.getRandomValues(new Uint32Array(1))[0] : nextSeed++),
+      training
+        ? TUTORIAL_SEED
+        : (ticket?.seed ??
+            (cloudGarage ? crypto.getRandomValues(new Uint32Array(1))[0] : nextSeed++)),
       { invincible },
     );
     accumulator = 0;
@@ -554,7 +557,11 @@ export function createGameController(
       }
     }
     audio.update(
-      training ? actualSpeed : recordStarted >= 0 ? Math.min(actualSpeed, 1.65) : run.speed * (now < slowUntil ? 0.65 : 1),
+      training
+        ? actualSpeed
+        : recordStarted >= 0
+          ? Math.min(actualSpeed, 1.65)
+          : run.speed * (now < slowUntil ? 0.65 : 1),
       recordStarted >= 0 ? Infinity : nearest,
       pan,
     );

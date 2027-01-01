@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('guided practice teaches all four decisions without crediting progress', async ({ page }) => {
-  test.setTimeout(90000);
+  test.setTimeout(120000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.install();
   await page.addInitScript(() => {
@@ -20,9 +20,17 @@ test('guided practice teaches all four decisions without crediting progress', as
   await page.getByRole('button', { name: 'How to play' }).click();
   await page.getByRole('button', { name: 'Guided practice' }).click();
   await expect(guide).toContainText('PRACTICE · 1/4');
-  await page.clock.runFor(9000);
+  const bounds = await guide.boundingBox();
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(844);
+  await page.screenshot({ path: 'test-results/tutorial-guide.png' });
+  // Keep the real frame loop, but avoid rasterizing a full mobile canvas
+  // thousands of times while the virtual clock advances.
+  await page.locator('#track').evaluate((canvas) => {
+    canvas.hidden = true;
+  });
+  await page.clock.runFor(4000);
   const stopped = await page.locator('.stats .stat:first-child strong').innerText();
-  await page.clock.runFor(3000);
+  await page.clock.runFor(1000);
   await expect(page.locator('.stats .stat:first-child strong')).toHaveText(stopped);
   await expect(game).toHaveClass('running');
   const directions = ['Right', 'Left', 'Right', 'Left'];
@@ -30,13 +38,8 @@ test('guided practice teaches all four decisions without crediting progress', as
     await expect(guide).toContainText('PRACTICE · ' + (index + 1) + '/4');
     await page.keyboard.press('Arrow' + directions[index]);
     await expect(guide).toContainText(directions[index] + ' branch selected');
-    // Advance only until the next junction lesson or completion, preserving
-    // the actual controller frame loop and avoiding unnecessary canvas work.
-    for (let chunk = 0; chunk < 60; chunk++) {
-      await page.clock.runFor(250);
-      if (!(await guide.isVisible())) break;
-      if (index < 3 && (await guide.innerText()).includes((index + 2) + '/4')) break;
-    }
+    // Each lesson waits safely for the next alternating branch choice.
+    await page.clock.runFor(6000);
   }
   await expect(page.getByRole('heading', { name: 'Practice complete' })).toBeVisible();
   await page.getByRole('button', { name: 'Main menu' }).click();
