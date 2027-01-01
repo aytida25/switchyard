@@ -1,4 +1,4 @@
-import { LENGTH, section, speedForProgress } from './simulation.mjs';
+import { LENGTH, sectionForRun, speedForProgress } from './simulation.mjs';
 import { crossingForecast } from './crossingForecast.mjs';
 
 export const TUTORIAL_SEED = 2;
@@ -18,7 +18,7 @@ const LESSONS = [
 
 export function tutorialGoal(run) {
   if (run.target >= TUTORIAL_JUNCTIONS) return null;
-  const part = section(run.seed, run.target);
+  const part = sectionForRun(run, run.target);
   const forecast = part.risk ? crossingForecast(run, part) : null;
   return {
     side: forecast && !forecast.blocked ? part.risk : part.safe || part.cargo,

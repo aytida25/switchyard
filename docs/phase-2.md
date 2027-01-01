@@ -133,3 +133,50 @@ Reproduce with `node scripts/benchmark-pace.mjs`.
   and new leaderboard records. A ranked rollout requires a versioned proof
   and server-issued ticket, old checkpoint compatibility, and backend-first
   deployment; no database migration is needed for this test.
+
+## 2.2 trial 2 / 2.3 prototype: playtest feedback
+
+First user playtest: easily reached 20 km. User identified all three causes:
+pace too slow, safe track choice too obvious, and repeated obstacles. Preserve
+the first trial above as a historical baseline; it is now superseded in Speed
+test by a harder unranked candidate.
+
+### Difficulty decisions
+
+- The first trial capped speed at 2.6×; the revised trial starts at 1.0×,
+  builds pressure from 2 km, and smoothly reaches 3.4× near 16 km.
+  Faster than trial 1 without restoring the old unbounded ramp.
+- Fresh seed every trial attempt. First four encounters introduce the existing
+  mechanics. From junction 10, mix six-junction phrases (traffic, cargo,
+  single timed crossing) with different timings and route sides. From
+  junction 22, introduce paired crossings alongside the existing encounters.
+  Track signals remain truthful and readable; hiding information is not
+  difficulty.
+- Paired crossing: both tracks are amber, each with an independent gauge.
+  The second crossing is a quarter cycle out of phase with the first:
+  at every possible arrival, at least one branch is open. The widest
+  geometry keeps the two shuttle tracks separated. No static safe branch;
+  make the player compare predicted arrivals. Trial forecast projects the
+  actual fixed-step acceleration to the collision line. Colored needles
+  and exact ring boundaries agree with the prediction in both renderers.
+- Preview only; Play, legacy proofs, saved runs, points and rankings use the
+  same classic routes and original speed formula. No production database
+  changes. If a paired crossing later goes into ranked play, the mandatory
+  timed bonus will need an economy review and versioned proof/route rules.
+
+| Level entry | Trial 1 | Trial 2 | Trial 2 nominal segment time |
+| ----------- | ------- | ------- | ---------------------------- |
+| 2           | 1.59×   | 1.69×   | 2.65 s                       |
+| 3           | 2.00×   | 2.26×   | 1.99 s                       |
+| 4           | 2.28×   | 2.74×   | 1.64 s                       |
+| 5           | 2.46×   | 3.12×   | 1.44 s                       |
+| 6           | 2.55×   | 3.35×   | 1.34 s                       |
+| 8           | 2.60×   | 3.40×   | 1.32 s                       |
+
+The ideal driver clears 100 junctions in all 64 tested trial seeds, with
+a minimum measured switch lock interval of 1.167 s. Test paired phase
+windows analytically and at sampled phases; test open and blocked collision
+outcomes on both branches. This is a challenge target for experienced players
+and not a human readability guarantee. Continue phone playtests, specifically
+first paired-crossing readability and distance distribution before ranked
+promotion.

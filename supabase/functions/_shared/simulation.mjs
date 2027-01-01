@@ -69,12 +69,40 @@ export function railY(local, side, part = null) {
         : 1 - smooth((local - part.merge) / (24.6 - part.merge));
   return 2.4 * profile;
 }
-export function section(seed, index) {
+// Repeatable six-junction phrases vary the pressure and recovery beats.
+// The trial introduces paired crossings only after the player has learned
+// single crossings and reaches the third district.
+const TRIAL_PHRASES = [
+  ['traffic', 'cargo', 'traffic', 'timed', 'traffic', 'traffic'],
+  ['traffic', 'timed', 'traffic', 'traffic', 'cargo', 'traffic'],
+  ['cargo', 'traffic', 'traffic', 'timed', 'traffic', 'traffic'],
+];
+const ADVANCED_PHRASES = [
+  ['traffic', 'dual', 'traffic', 'cargo', 'timed', 'traffic'],
+  ['timed', 'traffic', 'traffic', 'dual', 'traffic', 'cargo'],
+  ['traffic', 'traffic', 'dual', 'traffic', 'timed', 'traffic'],
+  ['dual', 'traffic', 'timed', 'traffic', 'traffic', 'dual'],
+];
+function trialEncounter(seed, index) {
+  if (index < 10) return null;
+  const relative = index - 10;
+  const block = Math.floor(relative / 6);
+  const phrases = block < 2 ? TRIAL_PHRASES : ADVANCED_PHRASES;
+  const phrase = phrases[Math.floor(random(seed, block, 15) * phrases.length)];
+  return phrase[relative % 6];
+}
+export function section(seed, index, trialRoute = false) {
   if (index < 0) return null;
   const stage = stageAt(index);
   const q = random(seed, index, 4);
-  const risk = index === 3 || (index >= 4 && q < 0.27 + stage.theme * 0.035);
-  const both = index === 2 || (index >= 4 && !risk && q < 0.45 + stage.theme * 0.035);
+  const encounter = trialRoute ? trialEncounter(seed, index) : null;
+  const dual = encounter === 'dual';
+  const risk = encounter
+    ? encounter === 'timed' || dual
+    : index === 3 || (index >= 4 && q < 0.27 + stage.theme * 0.035);
+  const both = encounter
+    ? encounter === 'cargo'
+    : index === 2 || (index >= 4 && !risk && q < 0.45 + stage.theme * 0.035);
   const safe = index === 0 ? 1 : random(seed, index, 1) < 0.5 ? -1 : 1;
   const kind =
     index === 0
@@ -82,7 +110,13 @@ export function section(seed, index) {
       : ['passenger', 'freight', 'express', 'maintenance'][Math.floor(random(seed, index, 2) * 4)];
   const cars = kind === 'freight' ? 2 : kind === 'passenger' ? 1 : 0;
   const ratio = { passenger: 0.82, freight: 0.73, express: 1.04, maintenance: 0.76 }[kind];
-  const shape = index === 0 ? 0 : index === 1 ? 1 : Math.floor(random(seed, index, 5) * 4);
+  const shape = dual
+    ? 3
+    : index === 0
+      ? 0
+      : index === 1
+        ? 1
+        : Math.floor(random(seed, index, 5) * 4);
   const fork = [4, 3.1, 5.6, 4.7][shape],
     check = [14, 13.2, 15.6, 14.9][shape];
   const peak = [10, 8.8, 11.5, 10.4][shape],
@@ -107,7 +141,8 @@ export function section(seed, index) {
     check,
     peak,
     merge,
-    safe: both ? 0 : safe,
+    safe: both || dual ? 0 : safe,
+    ...(dual ? { dual: true } : {}),
     hazard: risk || both ? 0 : -safe,
     risk: risk ? -safe : 0,
     kind,
@@ -116,17 +151,31 @@ export function section(seed, index) {
     offset: random(seed, index, 8),
   };
 }
+export const CROSSING_TRAVEL = 3.75;
+export const CROSSING_BLOCK_RADIUS = 1.9;
 // A crossing train shuttles across the amber branch. The same exact
 // position drives the drawing, safety indicator and collision result.
 export function crossing(part, time) {
   const phase = (((time / part.cycle + part.offset) % 1) + 1) % 1;
-  const position = 3.75 * Math.cos(phase * Math.PI * 2);
-  return { phase, position, blocked: Math.abs(position) <= 1.9 };
+  const position = CROSSING_TRAVEL * Math.cos(phase * Math.PI * 2);
+  return { phase, position, blocked: Math.abs(position) <= CROSSING_BLOCK_RADIUS };
 }
-export function createRun(seed = 1, { invincible = false } = {}) {
+// Both drawing and the simulation use this view for a timed branch. A
+// quarter-cycle offset makes the two blocked windows mutually exclusive.
+export function timedBranch(part, side) {
+  if (part?.risk === side) return part;
+  if (part?.dual && side === -part.risk)
+    return { ...part, risk: side, offset: (part.offset + 0.25) % 1 };
+  return null;
+}
+export function sectionForRun(run, index) {
+  return section(run.seed, index, run.trialRoute);
+}
+export function createRun(seed = 1, { invincible = false, trialRoute = false } = {}) {
   return {
     seed: seed >>> 0,
     invincible,
+    ...(trialRoute ? { trialRoute: true } : {}),
     d: START,
     time: 0,
     speed: START_SPEED,
@@ -163,11 +212,11 @@ export function choose(s) {
 export function trainX(s, z = s.d) {
   const i = Math.floor(z / LENGTH);
   if (i < 0) return 0;
-  return railX(z - i * LENGTH, s.locks[i] ?? s.selection, section(s.seed, i));
+  return railX(z - i * LENGTH, s.locks[i] ?? s.selection, sectionForRun(s, i));
 }
 export function trainY(s, z = s.d) {
   const i = Math.floor(z / LENGTH);
-  return i < 0 ? 0 : railY(z - i * LENGTH, s.locks[i] ?? s.selection, section(s.seed, i));
+  return i < 0 ? 0 : railY(z - i * LENGTH, s.locks[i] ?? s.selection, sectionForRun(s, i));
 }
 /** Every incoming consist follows connected rails from the distant side of the
  * world, through its blocked branch, and out behind the player. Speeds are
@@ -186,9 +235,9 @@ export function opponent(s, part) {
 }
 export function incomingPose(s, origin, z) {
   const i = Math.floor(z / LENGTH),
-    p = section(s.seed, i);
+    p = sectionForRun(s, i);
   if (!p) return { x: 0, y: 0 };
-  const side = i === origin.index ? origin.hazard : p.risk ? p.safe : origin.hazard;
+  const side = i === origin.index ? origin.hazard : p.risk && !p.dual ? p.safe : origin.hazard;
   return { x: railX(z - i * LENGTH, side, p), y: railY(z - i * LENGTH, side, p) };
 }
 export function trainAngle(s) {
@@ -226,7 +275,7 @@ function advance(s, delta) {
     oldTime = s.time,
     next = prior + s.speed * delta;
   for (let i = Math.max(0, Math.floor(prior / LENGTH)); i <= Math.floor(next / LENGTH); i++) {
-    const p = section(s.seed, i),
+    const p = sectionForRun(s, i),
       fork = i * LENGTH + p.fork;
     if (prior < fork && next >= fork && s.lastLock < i) {
       s.locks[i] = s.selection;
@@ -249,7 +298,7 @@ function advance(s, delta) {
   if (s.invincible) delete s.ghostWrecks[index - 4];
   for (let i = Math.max(0, index - 1); i <= index + 1; i++) {
     if (s.invincible && s.ghostWrecks[i]) continue;
-    const p = section(s.seed, i),
+    const p = sectionForRun(s, i),
       t = opponent(s, p);
     if (!t || Math.abs(t.d - s.d) > 14) continue;
     for (const playerZ of [s.d, s.d - 3.3]) {
@@ -277,13 +326,14 @@ function advance(s, delta) {
     }
   }
   for (let i = Math.max(0, Math.floor(prior / LENGTH)); i <= Math.floor(next / LENGTH); i++) {
-    const p = section(s.seed, i),
+    const p = sectionForRun(s, i),
       check = i * LENGTH + p.check;
     if (prior < check && next >= check && s.lastPass < i) {
       const chosen = s.locks[i] ?? s.selection,
         arrival = oldTime + (check - prior) / s.speed;
-      const timed = p.risk === chosen;
-      if (p.hazard === chosen || (timed && crossing(p, arrival).blocked)) {
+      const gate = timedBranch(p, chosen);
+      const timed = Boolean(gate);
+      if (p.hazard === chosen || (gate && crossing(gate, arrival).blocked)) {
         if (!s.invincible) {
           s.d = check - 0.02;
           s.time = arrival;

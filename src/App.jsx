@@ -738,6 +738,7 @@ export default function App() {
       data-invincible={state.invincible ? 'yes' : 'no'}
       data-renderer={rendererMode}
       data-next-side={state.nextSide}
+      data-dual-crossing={state.dualCrossing ? 'yes' : 'no'}
       data-control-mode={controls}
       data-train-model={state.garage.selected}
       data-wreck-count={state.wreckCount}

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import {
   LENGTH,
   section,
+  sectionForRun,
+  timedBranch,
   railX,
   crossing,
   trainX,
@@ -11,7 +13,7 @@ import {
   incomingPose,
 } from './simulation.mjs';
 import { cameraPlan } from './camera.mjs';
-import { crossingForecast } from './crossingForecast.mjs';
+import { CROSSING_ARCS, crossingForecast } from './crossingForecast.mjs';
 import {
   crashPose,
   crashParticles,
@@ -240,8 +242,8 @@ function forecastIcon() {
   sprite.scale.set(2.65, 2.65, 1);
   sprite.renderOrder = 10;
   let last = -1;
-  function update(phase) {
-    const frame = Math.round(phase * 90);
+  function update({ phase, blocked }) {
+    const frame = Math.round(phase * 90) * 2 + Number(blocked);
     if (frame === last) return;
     last = frame;
     const ctx = canvas.getContext('2d');
@@ -251,16 +253,14 @@ function forecastIcon() {
     ctx.arc(64, 64, 58, 0, Math.PI * 2);
     ctx.fill();
     ctx.lineWidth = 12;
-    for (let i = 0; i < 60; i++) {
-      let a = (i * Math.PI * 2) / 60 - Math.PI / 2;
-      ctx.strokeStyle =
-        Math.abs(3.75 * Math.cos(((i + 0.5) * Math.PI * 2) / 60)) <= 1.9 ? '#f77261' : '#8cf09c';
+    for (const [start, end, closed] of CROSSING_ARCS) {
+      ctx.strokeStyle = closed ? '#f77261' : '#8cf09c';
       ctx.beginPath();
-      ctx.arc(64, 64, 45, a, a + (Math.PI * 2) / 60 + 0.015);
+      ctx.arc(64, 64, 45, start - Math.PI / 2, end - Math.PI / 2);
       ctx.stroke();
     }
     const a = phase * Math.PI * 2 - Math.PI / 2;
-    ctx.strokeStyle = '#fff4cf';
+    ctx.strokeStyle = blocked ? '#ff7964' : '#c9ffd2';
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(64, 64);
@@ -301,43 +301,45 @@ function batchStatic(group) {
     group.add(inst);
   }
 }
-function makeSection(index, seed, ghost = false) {
-  const p = section(seed, index),
+function makeSection(index, seed, ghost = false, trialRoute = false) {
+  const p = section(seed, index, trialRoute),
     group = new THREE.Group(),
     owned = [],
     extra = [];
   buildScenery(group, index, p, seed, ghost);
   const highlights = tracks(group, p, owned);
-  let crossingTrain = null,
-    forecast = null,
-    cargo = null;
+  const crossings = [];
+  let cargo = null;
   if (p) {
     for (const s of [-1, 1]) {
       const d = p.fork + (p.check - p.fork) * 0.55,
         x = railX(d, s, p);
       signal(
         group,
-        p.risk === s ? 'timed' : p.hazard === s ? 'blocked' : 'clear',
+        timedBranch(p, s) ? 'timed' : p.hazard === s ? 'blocked' : 'clear',
         x + s * 1.48,
         -d,
         railY(d, s, p),
       );
     }
     tunnelPortal(group, p);
-    if (p.risk) {
-      const x = railX(p.check, p.risk, p),
-        z = -p.check;
+    for (const side of [-1, 1]) {
+      const gate = timedBranch(p, side);
+      if (!gate) continue;
+      const x = railX(gate.check, side, gate),
+        z = -gate.check;
       for (const offset of [-0.65, 0.65])
         box(group, '#a3b4af', x, 0.22, z + offset, 8.8, 0.14, 0.13);
       for (let j = 0; j < 10; j++) box(group, '#866b4e', x - 4 + j * 0.89, 0.12, z, 0.2, 0.11, 1.9);
-      crossingTrain = createTrainModel('ember', { small: true });
+      const crossingTrain = createTrainModel('ember', { small: true });
       crossingTrain.rotation.y = Math.PI / 2;
       crossingTrain.position.set(x, 0, z);
       group.add(crossingTrain);
-      forecast = forecastIcon();
-      forecast.sprite.position.set(x + p.risk * 1.9, 3.7, z + 0.3);
+      const forecast = forecastIcon();
+      forecast.sprite.position.set(x + side * 1.9, 3.7, z + 0.3);
       group.add(forecast.sprite);
       extra.push(forecast);
+      crossings.push({ gate, crossingTrain, forecast });
     }
     if (p.cargo) {
       cargo = new THREE.Group();
@@ -352,8 +354,7 @@ function makeSection(index, seed, ghost = false) {
     group,
     p,
     highlights,
-    crossingTrain,
-    forecast,
+    crossings,
     cargo,
     dispose() {
       group.traverse((o) => {
@@ -481,6 +482,7 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
       incoming = new Map();
     let seed = null,
       ghostTheme = false,
+      trialRoute = false,
       aspect = 1,
       first = true;
     const look = new THREE.Vector3(),
@@ -687,10 +689,11 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
         trackResources(train);
         trackResources(wagon);
       }
-      if (seed !== run.seed || ghostTheme !== run.invincible) {
+      if (seed !== run.seed || ghostTheme !== run.invincible || trialRoute !== run.trialRoute) {
         clearChunks();
         seed = run.seed;
         ghostTheme = run.invincible;
+        trialRoute = run.trialRoute;
         first = true;
       }
       const base = Math.floor(run.d / LENGTH),
@@ -706,8 +709,8 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
             : null;
       for (let i = base - 1; i <= base + 4; i++) {
         if (!chunks.has(i)) {
-          const c = makeSection(i, seed, ghostTheme);
-          if (c.crossingTrain) castTrain(c.crossingTrain);
+          const c = makeSection(i, seed, ghostTheme, trialRoute);
+          for (const crossing of c.crossings) castTrain(crossing.crossingTrain);
           chunks.set(i, c);
           scene.add(c.group);
           trackResources(c.group);
@@ -724,33 +727,38 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
         if (c.p) {
           const chosen = i === run.target ? run.selection : i === base ? run.locks[i] : 0;
           for (const s of [-1, 1]) c.highlights[s].visible = chosen === s;
-          if (c.crossingTrain) {
+          for (const { gate, crossingTrain, forecast } of c.crossings) {
             const ghost = run.ghostWrecks?.[i];
-            const { position } = crossing(c.p, ghost?.time ?? run.time);
-            c.crossingTrain.position.x = railX(c.p.check, c.p.risk, c.p) + position;
+            const { position } = crossing(gate, ghost?.time ?? run.time);
+            crossingTrain.position.x = railX(gate.check, gate.risk, gate) + position;
             animateTrainModel(
-              c.crossingTrain,
+              crossingTrain,
               -position,
               run.time,
               !motionQuery.matches && !run.dead,
             );
-            if (wreck && run.crash.reason === 'Crossing train' && i === run.crash.index) {
-              c.crossingTrain.position.y = 0;
-              c.crossingTrain.position.z = -c.p.check;
-              c.crossingTrain.rotation.set(0, Math.PI / 2, 0);
-              applyWreck(c.crossingTrain, wreck.opponent);
+            if (
+              wreck &&
+              run.crash.reason === 'Crossing train' &&
+              i === run.crash.index &&
+              run.locks[i] === gate.risk
+            ) {
+              crossingTrain.position.y = 0;
+              crossingTrain.position.z = -gate.check;
+              crossingTrain.rotation.set(0, Math.PI / 2, 0);
+              applyWreck(crossingTrain, wreck.opponent);
             } else {
-              c.crossingTrain.position.y = 0;
-              c.crossingTrain.position.z = -c.p.check;
-              c.crossingTrain.rotation.set(0, Math.PI / 2, 0);
+              crossingTrain.position.y = 0;
+              crossingTrain.position.z = -gate.check;
+              crossingTrain.rotation.set(0, Math.PI / 2, 0);
             }
             if (ghost)
               applyWreck(
-                c.crossingTrain,
+                crossingTrain,
                 ghostWreckPose(run.time - ghost.time, ghost.direction, 0, motionQuery.matches),
               );
-            c.forecast.update(crossingForecast(run, c.p).phase);
-            c.forecast.sprite.visible =
+            forecast.update(crossingForecast(run, gate));
+            forecast.sprite.visible =
               !run.dead && !ghost && (i === run.target || (i === base && run.lastPass < i));
           }
           if (c.cargo) {
@@ -765,7 +773,7 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
       // Opponents follow the same globally connected route geometry as the player.
       const active = new Set();
       for (let i = Math.max(0, base - 2); i <= base + 5; i++) {
-        const p = section(run.seed, i),
+        const p = sectionForRun(run, i),
           t = opponent(run, p);
         if (!t) continue;
         const ghost = run.ghostWrecks?.[i];

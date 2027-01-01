@@ -1,4 +1,4 @@
-import { LENGTH, section, trainX, trainY } from './simulation.mjs';
+import { LENGTH, sectionForRun, trainX, trainY } from './simulation.mjs';
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (v) => {
   v = clamp(v, 0, 1);
@@ -11,8 +11,8 @@ const smooth = (v) => {
  */
 export function cameraPlan(run, aspect, mode = 'dynamic') {
   const i = Math.floor(run.d / LENGTH),
-    p = section(run.seed, i),
-    next = section(run.seed, run.target);
+    p = sectionForRun(run, i),
+    next = sectionForRun(run, run.target);
   const ahead = run.target * LENGTH + next.fork - run.d,
     local = run.d - i * LENGTH;
   const portrait = clamp((1 - aspect) * 1.1, 0, 0.67),

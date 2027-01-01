@@ -1,4 +1,4 @@
-import { LENGTH, section, step, speedForProgress, trainX, trainY } from './simulation.mjs';
+import { LENGTH, sectionForRun, step, speedForProgress, trainX, trainY } from './simulation.mjs';
 export const RECORD_DURATION = 2.25;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (v) => {
@@ -15,7 +15,7 @@ export function recordUpdate(best, alreadyCelebrated, score) {
 export function celebrationStep(run, dt, onStep) {
   if (run.dead || dt <= 0) return 0;
   const speed = speedForProgress(run.d, run.cleared),
-    next = section(run.seed, run.target);
+    next = sectionForRun(run, run.target);
   const gap = run.target * LENGTH + next.fork - run.d;
   const buffer = Math.max(6, speed * 1.2);
   const delta = Math.min(dt * 0.22, (dt * 1.65) / speed, Math.max(0, gap - buffer) / speed);
