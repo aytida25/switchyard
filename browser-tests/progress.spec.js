@@ -121,6 +121,8 @@ test('a guest run survives a failed upload and becomes ranked after naming', asy
   await expect(page.getByText('Rail Guest', { exact: true })).toBeVisible();
   await expect(page.getByText('Your rank: #1')).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('button', { name: 'Account recovery' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Account recovery' }).click();
   await page.getByRole('button', { name: 'Show my recovery code' }).click();
   await expect(page.getByRole('textbox', { name: 'My recovery code' })).toHaveValue(
@@ -128,4 +130,8 @@ test('a guest run survives a failed upload and becomes ranked after naming', asy
   );
   await page.getByRole('button', { name: 'Hide recovery code' }).click();
   await expect(page.getByRole('textbox', { name: 'My recovery code' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('button', { name: 'Account recovery' })).toHaveCount(0);
 });

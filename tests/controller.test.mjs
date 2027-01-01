@@ -345,3 +345,79 @@ test('a cloud practice run cannot credit an online result or overwrite the best'
   assert.equal(completed, false);
   assert.equal(game.state.bestDistance, 0);
 });
+
+test('guided practice waits for decisions, then finishes all four lessons without ranked progress', (t) => {
+  let issued = 0;
+  let completed = 0;
+  let checkpointWrites = 0;
+  const game = setup(t, {
+    controllerOptions: {
+      cloudGarage: true,
+      takeTicket: () => {
+        issued++;
+        return null;
+      },
+      canStart: () => false,
+      onCompleted: () => {
+        completed++;
+      },
+      checkpoint: {
+        load: () => null,
+        save: () => {
+          checkpointWrites++;
+          return true;
+        },
+        clear() {},
+      },
+    },
+  });
+  game.controller.startTutorial();
+  assert.equal(game.state.mode, 'running');
+  assert.equal(game.state.tutorial.lesson, 1);
+  assert.equal(game.state.tutorial.side, 1);
+  assert.equal(game.state.practice, true);
+  for (let i = 0; i < 250; i++) game.tick(50);
+  assert.equal(game.state.mode, 'running');
+  const stopped = game.state.distance;
+  for (let i = 0; i < 100; i++) game.tick(50);
+  assert.equal(game.state.distance, stopped);
+  assert.equal(game.state.tutorial.lesson, 1);
+  const lessons = new Set();
+  for (let i = 0; i < 2000 && game.state.mode === 'running'; i++) {
+    const { lesson, side, selected } = game.state.tutorial;
+    lessons.add(lesson);
+    if (side && !selected) game.controller.selectTrack(side);
+    game.tick(50);
+  }
+  assert.deepEqual([...lessons], [1, 2, 3, 4]);
+  assert.equal(game.state.mode, 'tutorial-complete');
+  assert.equal(game.state.points, 6);
+  assert.equal(game.state.bestDistance, 0);
+  assert.equal(game.state.garage.balance, 0);
+  assert.equal(game.state.completedRunId, null);
+  assert.equal(game.state.completedReplay, null);
+  assert.equal(issued, 0);
+  assert.equal(completed, 0);
+  assert.equal(checkpointWrites, 0);
+  game.controller.menu();
+  assert.equal(game.state.mode, 'ready');
+  assert.equal(game.state.tutorial, null);
+  assert.equal(game.state.practice, false);
+});
+
+test('practice can be repeated and exited without changing local wallet or cheat preference', (t) => {
+  const game = setup(t, { savedBest: '1200' });
+  game.controller.enterCheat('GHOSTTRAIN');
+  game.controller.startTutorial();
+  assert.equal(game.state.invincible, false);
+  game.controller.selectTrack(1);
+  for (let i = 0; i < 110; i++) game.tick(50);
+  game.controller.pause();
+  game.controller.menu();
+  assert.equal(game.state.invincible, true);
+  assert.equal(game.state.bestDistance, 1200);
+  assert.equal(game.state.garage.balance, 0);
+  game.controller.startTutorial();
+  assert.equal(game.state.tutorial.lesson, 1);
+  assert.equal(game.state.invincible, false);
+});

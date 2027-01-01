@@ -1958,3 +1958,73 @@ canvas {
   flex: none;
   accent-color: #e9b956;
 }
+
+/* Guided practice overlays only the lower margin, leaving the tracks tappable. */
+.training-guide {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(390px, calc(100% - 24px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid rgb(255 255 255 / 27%);
+  border-radius: 18px;
+  background: rgb(14 22 33 / 88%);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 28%);
+  pointer-events: none;
+}
+.training-arrow {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  background: rgb(255 192 120 / 15%);
+  color: var(--accent);
+  font-size: 36px;
+  font-weight: 700;
+}
+.training-arrow.selected {
+  background: rgb(165 216 182 / 13%);
+  color: #a5d8b6;
+}
+.training-copy {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.training-copy small {
+  color: var(--accent);
+  font-size: 10px;
+  letter-spacing: 0.09em;
+}
+.training-copy strong {
+  font-size: 14px;
+}
+.training-copy p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.training-copy b {
+  font-size: 12px;
+  color: #e5edf8;
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .training-guide {
+    left: max(12px, env(safe-area-inset-left));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    transform: none;
+    width: min(300px, 42%);
+  }
+  .training-arrow {
+    width: 40px;
+    height: 40px;
+    font-size: 26px;
+  }
+}

@@ -1,0 +1,47 @@
+import { test, expect } from '@playwright/test';
+
+test('guided practice teaches all four decisions without crediting progress', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      if (type.startsWith('webgl')) return null;
+      return original.call(this, type, ...args);
+    };
+    localStorage.setItem('switchyard-sound', 'off');
+    localStorage.setItem('switchyard-music', 'off');
+  });
+  await page.goto('/');
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  const game = page.locator('#game');
+  const guide = page.getByRole('complementary', { name: 'Guided practice' });
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await page.getByRole('button', { name: 'Guided practice' }).click();
+  await expect(guide).toContainText('PRACTICE · 1/4');
+  await page.clock.runFor(9000);
+  const stopped = await page.locator('.stats .stat:first-child strong').innerText();
+  await page.clock.runFor(3000);
+  await expect(page.locator('.stats .stat:first-child strong')).toHaveText(stopped);
+  await expect(game).toHaveClass('running');
+  const directions = ['Right', 'Left', 'Right', 'Left'];
+  for (let index = 0; index < directions.length; index++) {
+    await expect(guide).toContainText('PRACTICE · ' + (index + 1) + '/4');
+    await page.keyboard.press('Arrow' + directions[index]);
+    await expect(guide).toContainText(directions[index] + ' branch selected');
+    // Advance only until the next junction lesson or completion, preserving
+    // the actual controller frame loop and avoiding unnecessary canvas work.
+    for (let chunk = 0; chunk < 60; chunk++) {
+      await page.clock.runFor(250);
+      if (!(await guide.isVisible())) break;
+      if (index < 3 && (await guide.innerText()).includes((index + 2) + '/4')) break;
+    }
+  }
+  await expect(page.getByRole('heading', { name: 'Practice complete' })).toBeVisible();
+  await page.getByRole('button', { name: 'Main menu' }).click();
+  await expect(game).toHaveClass('ready');
+  await expect(guide).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Train shop' })).toContainText('0 pts');
+  await expect(page.locator('.menu-record strong')).toHaveText('0.00 km');
+});

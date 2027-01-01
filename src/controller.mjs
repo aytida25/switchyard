@@ -16,6 +16,7 @@ import { CRASH_DURATION } from './crash.mjs';
 import { RECORD_DURATION, celebrationStep } from './record.mjs';
 import { createReplayRecorder, createFixedRecorder, FIXED_DT, MAX_FIXED_TICKS } from './replay.mjs';
 import { readGarage, saveGarage, earnPoints, chooseTrain } from './shop.mjs';
+import { TUTORIAL_SEED, TUTORIAL_JUNCTIONS, tutorialDelta, tutorialGuide } from './tutorial.mjs';
 const read = (key, fallback) => {
   try {
     return localStorage.getItem(key) ?? fallback;
@@ -46,6 +47,7 @@ export const initialSnapshot = {
   earned: 0,
   wreckCount: 0,
   practice: false,
+  tutorial: null,
   recovered: false,
   checkpointFailed: false,
   bestDistance: 0,
@@ -119,7 +121,9 @@ export function createGameController(
     ranked = false,
     recovered = false,
     checkpointFailed = false,
-    lastCheckpoint = 0;
+    lastCheckpoint = 0,
+    training = false,
+    trainingPreviousCheat = false;
   const saved = checkpoint?.load();
   if (saved) {
     run = saved.run;
@@ -167,7 +171,8 @@ export function createGameController(
       garage,
       earned,
       wreckCount,
-      practice: cloudGarage && !ranked && !run.invincible && mode !== 'ready',
+      practice: training || (cloudGarage && !ranked && !run.invincible && mode !== 'ready'),
+      tutorial: training ? tutorialGuide(run) : null,
       recovered,
       checkpointFailed,
       bestDistance: best,
@@ -200,17 +205,19 @@ export function createGameController(
     recordStarted = -1;
     audio.setMode(mode, document.hidden);
   }
-  function start() {
-    if (cloudGarage && !run.invincible && canStart && !canStart()) return;
-    if (mode === 'running' || mode === 'paused') return;
+  function start(lesson = false) {
+    if (mode === 'running' || mode === 'paused' || mode === 'crashing') return;
+    const invincible = lesson ? false : training ? trainingPreviousCheat : run.invincible;
+    if (!lesson && cloudGarage && !invincible && canStart && !canStart()) return;
     finishRecord();
     audio.unlock();
-    const invincible = run.invincible;
-    const ticket = cloudGarage && !invincible ? takeTicket?.() : null;
+    if (lesson && !training) trainingPreviousCheat = run.invincible;
+    training = lesson;
+    const ticket = cloudGarage && !invincible && !training ? takeTicket?.() : null;
     ranked = Boolean(ticket);
-    runId = cloudGarage && !invincible ? (ticket?.id ?? crypto.randomUUID()) : null;
+    runId = cloudGarage && !invincible && !training ? (ticket?.id ?? crypto.randomUUID()) : null;
     run = createRun(
-      ticket?.seed ?? (cloudGarage ? crypto.getRandomValues(new Uint32Array(1))[0] : nextSeed++),
+      training ? TUTORIAL_SEED : ticket?.seed ?? (cloudGarage ? crypto.getRandomValues(new Uint32Array(1))[0] : nextSeed++),
       { invincible },
     );
     accumulator = 0;
@@ -221,8 +228,9 @@ export function createGameController(
     run.trainModel = garage.selected;
     earned = 0;
     wreckCount = 0;
-    replay =
-      cloudGarage && !run.invincible
+    replay = training
+      ? null
+      : cloudGarage && !run.invincible
         ? createFixedRecorder(run.seed)
         : createReplayRecorder(run.seed, run.invincible);
     completedReplay = null;
@@ -273,7 +281,8 @@ export function createGameController(
   function menu() {
     if (mode === 'paused') settleRun(true);
     finishRecord();
-    run = createRun(nextSeed, { invincible: run.invincible });
+    run = createRun(nextSeed, { invincible: training ? trainingPreviousCheat : run.invincible });
+    training = false;
     recovered = false;
     ranked = false;
     run.trainModel = garage.selected;
@@ -323,7 +332,7 @@ export function createGameController(
     else if (mode === 'running') {
       if (choose(run)) replay?.add(0);
       publish();
-    } else if (mode === 'over' && now - overAt > 0.28) start();
+    } else if (mode === 'over' && now - overAt > 0.28) start(training);
   }
   function selectTrack(side) {
     if (mode === 'running' && (side === -1 || side === 1) && run.selection !== side) action();
@@ -362,7 +371,7 @@ export function createGameController(
     renderer.burst(trainX(run), run.d, count, type, now);
   }
   function updateDistanceBest() {
-    if (run.invincible || (cloudGarage && !ranked)) return;
+    if (training || run.invincible || (cloudGarage && !ranked)) return;
     const distance = distanceMeters(run);
     if (distance > best) {
       best = distance;
@@ -375,7 +384,7 @@ export function createGameController(
       if (e.type === 'clear') {
         burst(e.timed ? 20 : 10, e.bonus ? 'cargo' : 'clear');
         // Celebrate at a safe junction, not in the middle of an incoming-train collision.
-        if (!run.invincible && best > startingBest && !recordCelebrated && !run.dead) {
+        if (!training && !run.invincible && best > startingBest && !recordCelebrated && !run.dead) {
           recordCelebrated = true;
           recordStarted = performance.now() / 1000;
           feedback = '';
@@ -433,7 +442,18 @@ export function createGameController(
     }
     let actualSpeed = run.speed * (now < slowUntil ? 0.65 : 1);
     if (mode === 'running') {
-      if (cloudGarage && !run.invincible) {
+      if (training) {
+        const delta = tutorialDelta(run, dt);
+        actualSpeed = dt > 0 ? run.speed * (delta / dt) : 0;
+        if (delta > 0) step(run, delta);
+        if (run.events.length) processEvents();
+        if (mode === 'running' && run.cleared >= TUTORIAL_JUNCTIONS) {
+          finishRecord();
+          feedback = '';
+          toastUntil = 0;
+          show('tutorial-complete');
+        }
+      } else if (cloudGarage && !run.invincible) {
         const celebrating = recordStarted >= 0;
         const factor = celebrating ? Math.min(0.22, 1.65 / run.speed) : now < slowUntil ? 0.65 : 1;
         actualSpeed = run.speed * factor;
@@ -534,7 +554,7 @@ export function createGameController(
       }
     }
     audio.update(
-      recordStarted >= 0 ? Math.min(actualSpeed, 1.65) : run.speed * (now < slowUntil ? 0.65 : 1),
+      training ? actualSpeed : recordStarted >= 0 ? Math.min(actualSpeed, 1.65) : run.speed * (now < slowUntil ? 0.65 : 1),
       recordStarted >= 0 ? Infinity : nearest,
       pan,
     );
@@ -586,6 +606,7 @@ export function createGameController(
   raf = requestAnimationFrame(frame);
   return {
     start,
+    startTutorial: () => start(true),
     menu,
     action,
     selectTrack,
