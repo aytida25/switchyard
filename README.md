@@ -82,4 +82,4 @@ Complete normal runs to earn a separate wallet balance equal to your collected p
 
 **How to play** immediately starts four optional lessons on real track geometry. The train waits before a switch until the correct branch is selected. Training pays no points and changes no record. See [Phase 2 design and acceptance checks](docs/phase-2.md).
 
-**Settings > Speed test** tries the Phase 2.2 speed curve on a repeatable, unranked route. Test runs never spend a ranked ticket, change your best, or earn shop points. The current ranked speed rules remain active until the trial is validated. Run `node scripts/benchmark-pace.mjs` to reproduce the seeded comparison.
+**Settings > Speed test** tries the revised Phase 2.2 speed curve (3.4× ceiling) and Phase 2.3 junction phrases on fresh, unranked routes. Paired timed crossings require reading both gauges. Test runs never spend a ranked ticket, change your best, or earn shop points. The current ranked speed rules remain active until the trial is validated. Run `node scripts/benchmark-pace.mjs` to reproduce the seeded comparison.

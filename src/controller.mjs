@@ -3,7 +3,8 @@ import {
   START_SPEED,
   STAGES,
   pace,
-  section,
+  sectionForRun,
+  timedBranch,
   createRun,
   choose,
   trainX,
@@ -18,7 +19,7 @@ import { RECORD_DURATION, celebrationStep } from './record.mjs';
 import { createReplayRecorder, createFixedRecorder, FIXED_DT, MAX_FIXED_TICKS } from './replay.mjs';
 import { readGarage, saveGarage, earnPoints, chooseTrain } from './shop.mjs';
 import { TUTORIAL_SEED, TUTORIAL_JUNCTIONS, tutorialDelta, tutorialGuide } from './tutorial.mjs';
-import { PACE_TEST_SEED, TRIAL_SPEED_LIMIT, trialSpeed } from './difficulty.mjs';
+import { TRIAL_SPEED_LIMIT, trialSpeed } from './difficulty.mjs';
 const read = (key, fallback) => {
   try {
     return localStorage.getItem(key) ?? fallback;
@@ -50,6 +51,7 @@ export const initialSnapshot = {
   wreckCount: 0,
   practice: false,
   paceTest: false,
+  dualCrossing: false,
   tutorial: null,
   recovered: false,
   checkpointFailed: false,
@@ -114,6 +116,7 @@ export function createGameController(
     disposed = false,
     slowUntil = 0,
     warned = -1,
+    explainedDual = false,
     recordStarted = -1,
     replay = null,
     completedReplay = null,
@@ -148,9 +151,9 @@ export function createGameController(
   const cue = (k, detail) => audio.play(k, detail);
   function publish() {
     if (disposed) return;
-    const part = section(run.seed, run.target),
+    const part = sectionForRun(run, run.target),
       side = run.selection;
-    const kind = part.risk === side ? 'timed' : part.hazard === side ? 'blocked' : 'clear';
+    const kind = timedBranch(part, side) ? 'timed' : part.hazard === side ? 'blocked' : 'clear';
     const nextSide =
       (side < 0 ? 'LEFT' : 'RIGHT') +
       (kind === 'timed'
@@ -178,6 +181,7 @@ export function createGameController(
       practice:
         training || paceTesting || (cloudGarage && !ranked && !run.invincible && mode !== 'ready'),
       paceTest: paceTesting,
+      dualCrossing: Boolean(part.dual),
       tutorial: training ? tutorialGuide(run) : null,
       recovered,
       checkpointFailed,
@@ -231,10 +235,10 @@ export function createGameController(
       training
         ? TUTORIAL_SEED
         : paceTesting
-          ? PACE_TEST_SEED
+          ? crypto.getRandomValues(new Uint32Array(1))[0]
           : (ticket?.seed ??
             (cloudGarage ? crypto.getRandomValues(new Uint32Array(1))[0] : nextSeed++)),
-      { invincible },
+      { invincible, trialRoute: paceTesting },
     );
     accumulator = 0;
     fixedTicks = 0;
@@ -258,6 +262,7 @@ export function createGameController(
     recordCelebrated = false;
     slowUntil = 0;
     warned = -1;
+    explainedDual = false;
     toastUntil = 0;
     feedback = '';
     last = performance.now();
@@ -422,7 +427,7 @@ export function createGameController(
         } else if (e.near) {
           toast('+3 pts · CLOSE SWITCH');
           cue('risk');
-          const next = section(run.seed, run.target);
+          const next = sectionForRun(run, run.target);
           if (run.target * LENGTH + next.fork - run.d > run.speed * 1.5) slowUntil = now + 0.45;
         } else if (e.timed) {
           toast('+4 pts · TIMED CROSSING');
@@ -488,7 +493,7 @@ export function createGameController(
         while (accumulator >= FIXED_DT && mode === 'running') {
           let probe = null;
           if (celebrating) {
-            const next = section(run.seed, run.target);
+            const next = sectionForRun(run, run.target);
             if (
               run.target * LENGTH + next.fork - run.d <
               Math.max(6, run.speed * 1.2) + run.speed * FIXED_DT
@@ -538,7 +543,11 @@ export function createGameController(
         if (delta > 0) replay?.add(delta);
         step(run, delta);
       }
-      const p = section(run.seed, run.target);
+      const p = sectionForRun(run, run.target);
+      if (paceTesting && p.dual && !explainedDual) {
+        explainedDual = true;
+        toast('BOTH TRACKS TIMED · READ THE NEEDLES');
+      }
       if (
         recordStarted < 0 &&
         p.hazard &&
@@ -570,7 +579,7 @@ export function createGameController(
     if (mode === 'running') {
       const base = Math.floor(run.d / LENGTH);
       for (let i = Math.max(0, base - 1); i <= base + 2; i++) {
-        const part = section(run.seed, i),
+        const part = sectionForRun(run, i),
           other = opponent(run, part);
         if (!other) continue;
         const gap = Math.abs(other.d - run.d);

@@ -2,7 +2,8 @@ import {
   LENGTH,
   stageAt,
   railX,
-  section,
+  sectionForRun,
+  timedBranch,
   crossing,
   trainX,
   createRun,
@@ -11,7 +12,7 @@ import {
 } from './simulation.mjs';
 import { crashPose, crashParticles, particlePose, ghostWreckPose } from './crash.mjs';
 import { recordParticles } from './record.mjs';
-import { crossingForecast } from './crossingForecast.mjs';
+import { CROSSING_ARCS, crossingForecast } from './crossingForecast.mjs';
 import { trainFor } from './shop.mjs';
 
 /** 2D renderer. A future Three.js renderer can implement this same interface. */
@@ -35,7 +36,7 @@ export function createCanvasRenderer(canvas) {
     decorativeTime = 0;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const partAt = (i) => {
-    if (!partCache.has(i)) partCache.set(i, section(run.seed, i));
+    if (!partCache.has(i)) partCache.set(i, sectionForRun(run, i));
     return partCache.get(i);
   };
   const wind = (a, b, c = 0) => {
@@ -696,13 +697,10 @@ export function createCanvasRenderer(canvas) {
     line(px + side * sx * 0.67, py + r * 0.9, xx, py + r * 0.9, '#c6a76b', Math.max(1.2, r * 0.13));
     circle(xx, py, r * 1.07, '#202c2b', '#f5cb71', Math.max(1.2, r * 0.12));
     // Color arcs indicate open/blocked windows; white needle forecasts arrival.
-    for (let k = 0; k < 48; k++) {
-      const start = (k / 48) * 2 * Math.PI - Math.PI / 2,
-        end = ((k + 1) / 48) * 2 * Math.PI - Math.PI / 2;
+    for (const [start, end, closed] of CROSSING_ARCS) {
       ctx.beginPath();
-      ctx.arc(xx, py, r * 0.83, start, end + 0.015);
-      ctx.strokeStyle =
-        Math.abs(3.75 * Math.cos(((k + 0.5) / 48) * 2 * Math.PI)) <= 1.9 ? '#f27867' : '#a5e6a1';
+      ctx.arc(xx, py, r * 0.83, start - Math.PI / 2, end - Math.PI / 2);
+      ctx.strokeStyle = closed ? '#f27867' : '#a5e6a1';
       ctx.lineWidth = Math.max(2, r * 0.23);
       ctx.stroke();
     }
@@ -712,7 +710,7 @@ export function createCanvasRenderer(canvas) {
       py,
       xx + Math.cos(theta) * r * 0.68,
       py + Math.sin(theta) * r * 0.68,
-      '#fff4d4',
+      forecast.blocked ? '#ff7964' : '#c9ffd2',
       Math.max(1.5, r * 0.15),
     );
     circle(xx, py, r * 0.14, '#fff1c4');
@@ -734,10 +732,11 @@ export function createCanvasRenderer(canvas) {
   function decorations(i) {
     const part = partAt(i);
     if (!part) return;
-    if (part.risk) timedCrossing(i, part);
     for (const side of [-1, 1]) {
-      if (part.risk === side) {
-        riskSignal(i, part);
+      const gate = timedBranch(part, side);
+      if (gate) {
+        timedCrossing(i, gate);
+        riskSignal(i, gate);
         continue;
       }
       const local = part.fork + (part.check - part.fork) * 0.61;
@@ -918,7 +917,7 @@ export function createCanvasRenderer(canvas) {
   }
 
   function renderState(nextRun, nextMode, time, dt, crashAge = 0, celebrationAge = -1) {
-    if (run.seed !== nextRun.seed) {
+    if (run.seed !== nextRun.seed || run.trialRoute !== nextRun.trialRoute) {
       partCache.clear();
       particles = [];
       crashSpecs = null;

@@ -1,28 +1,35 @@
 import console from 'node:console';
 import process from 'node:process';
 import { trialSpeed } from '../src/difficulty.mjs';
+import { crossingForecast } from '../src/crossingForecast.mjs';
 import {
   LENGTH,
   START_SPEED,
   choose,
   createRun,
   distanceMeters,
-  section,
+  sectionForRun,
+  timedBranch,
   step,
 } from '../src/simulation.mjs';
 import { FIXED_DT } from '../src/replay.mjs';
 
 // Ideal safe-route driver: no simulated reaction delay or rendering slowdown.
-// Compare the same seeds and track layout, not different random obstacle sets.
-export function measurePace(seed, speedRule, junctions = 100) {
-  const run = createRun(seed);
+// Use matching seeds and distance targets, including the trial-specific phrases.
+export function measurePace(seed, speedRule, junctions = 100, trialRoute = false) {
+  const run = createRun(seed, { trialRoute });
   let lastLockTime = null;
   const stages = [];
   let shortest = Infinity;
   let shortestAt = 0;
   do {
-    const part = section(run.seed, run.target);
-    const side = part.safe || part.cargo;
+    const part = sectionForRun(run, run.target);
+    let side = part.safe || part.cargo;
+    if (part.dual) {
+      const left = crossingForecast(run, timedBranch(part, -1));
+      const right = crossingForecast(run, timedBranch(part, 1));
+      side = Math.abs(left.position) >= Math.abs(right.position) ? -1 : 1;
+    }
     if (run.selection !== side) choose(run);
     step(run, FIXED_DT, speedRule);
     for (const event of run.events) {
@@ -58,7 +65,7 @@ if (process.argv[1]?.endsWith('benchmark-pace.mjs')) {
     ['current', undefined],
     ['trial', trialSpeed],
   ]) {
-    const runs = Array.from({ length: 32 }, (_, index) => measurePace(index + 1, speedRule));
+    const runs = Array.from({ length: 32 }, (_, index) => measurePace(index + 1, speedRule, 100, name === 'trial'));
     console.log(
       JSON.stringify({
         name,
