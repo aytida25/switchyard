@@ -311,9 +311,9 @@ function advance(s, delta) {
     s.events.push({ type: 'stage', ...nextStage });
   }
 }
-export function step(s, dt) {
+export function step(s, dt, speedRule = speedForProgress) {
   if (s.dead || !Number.isFinite(dt) || dt <= 0) return s;
-  s.speed = speedForProgress(s.d, s.cleared);
+  s.speed = speedRule(s.d, s.cleared);
   let left = Math.min(dt, 0.1),
     limit = Math.min(0.012, 0.42 / (s.speed * 2.1));
   while (left > 1e-8 && !s.dead) {

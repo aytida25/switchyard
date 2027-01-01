@@ -83,8 +83,9 @@ test('title screen controls and small-screen layout', async ({ page }) => {
   await expect(menu.getByText('BEST DISTANCE')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'How to play' }).click();
-  await expect(page.getByRole('heading', { name: 'How to play' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('complementary', { name: 'Guided practice' })).toBeVisible();
+  await page.getByRole('button', { name: 'Pause game' }).click();
+  await page.getByRole('button', { name: 'Main menu' }).click();
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Mute sound' }).click();
   await expect(page.getByRole('button', { name: 'Enable sound' })).toBeVisible();

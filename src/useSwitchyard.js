@@ -56,6 +56,7 @@ export function useSwitchyard(controllerOptions = {}) {
     toggleCamera,
     start: () => controller.current?.start(),
     startTutorial: () => controller.current?.startTutorial(),
+    startPaceTest: () => controller.current?.startPaceTest(),
     menu: () => controller.current?.menu(),
     switchTrack: () => controller.current?.action(),
     selectTrack: (side) => controller.current?.selectTrack(side),
