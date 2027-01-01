@@ -109,12 +109,12 @@ Seed 2, ideal safe-branch driver at 30 Hz, no rendering slowdown or delay:
 
 | Level entry | Distance | Current speed | Trial speed | Current segment time | Trial segment time |
 | ----------- | -------- | ------------- | ----------- | -------------------- | ------------------ |
-| 2 | 2.73 km | 1.88× | 1.59× | 2.39 s | 2.81 s |
-| 3 | 5.33 km | 2.72× | 2.00× | 1.65 s | 2.24 s |
-| 4 | 7.93 km | 3.44× | 2.28× | 1.30 s | 1.96 s |
-| 5 | 10.53 km | 3.87× | 2.46× | 1.16 s | 1.82 s |
-| 6 | 13.13 km | 4.17× | 2.55× | 1.07 s | 1.76 s |
-| 10 | 23.53 km | 4.89× | 2.60× | 0.92 s | 1.72 s |
+| 2           | 2.73 km  | 1.88×         | 1.59×       | 2.39 s               | 2.81 s             |
+| 3           | 5.33 km  | 2.72×         | 2.00×       | 1.65 s               | 2.24 s             |
+| 4           | 7.93 km  | 3.44×         | 2.28×       | 1.30 s               | 1.96 s             |
+| 5           | 10.53 km | 3.87×         | 2.46×       | 1.16 s               | 1.82 s             |
+| 6           | 13.13 km | 4.17×         | 2.55×       | 1.07 s               | 1.76 s             |
+| 10          | 23.53 km | 4.89×         | 2.60×       | 0.92 s               | 1.72 s             |
 
 The segment time is 26 world units divided by speed at the level entry,
 not time from actually noticing a cue. Across seeds 1–32, all 32 ideal

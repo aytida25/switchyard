@@ -233,7 +233,7 @@ export function createGameController(
         : paceTesting
           ? PACE_TEST_SEED
           : (ticket?.seed ??
-              (cloudGarage ? crypto.getRandomValues(new Uint32Array(1))[0] : nextSeed++)),
+            (cloudGarage ? crypto.getRandomValues(new Uint32Array(1))[0] : nextSeed++)),
       { invincible },
     );
     accumulator = 0;

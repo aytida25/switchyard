@@ -1,6 +1,14 @@
 import process from 'node:process';
 import { trialSpeed } from '../src/difficulty.mjs';
-import { LENGTH, START_SPEED, choose, createRun, distanceMeters, section, step } from '../src/simulation.mjs';
+import {
+  LENGTH,
+  START_SPEED,
+  choose,
+  createRun,
+  distanceMeters,
+  section,
+  step,
+} from '../src/simulation.mjs';
 import { FIXED_DT } from '../src/replay.mjs';
 
 // Ideal safe-route driver: no simulated reaction delay or rendering slowdown.
