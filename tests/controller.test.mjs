@@ -391,7 +391,8 @@ test('guided practice waits for decisions, then finishes all four lessons withou
   }
   assert.deepEqual([...lessons], [1, 2, 3, 4]);
   assert.equal(game.state.mode, 'tutorial-complete');
-  assert.equal(game.state.points, 6);
+  assert.equal(game.state.points, 9);
+  assert.equal(game.state.risky, 1);
   assert.equal(game.state.bestDistance, 0);
   assert.equal(game.state.garage.balance, 0);
   assert.equal(game.state.completedRunId, null);

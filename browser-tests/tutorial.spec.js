@@ -33,13 +33,20 @@ test('guided practice teaches all four decisions without crediting progress', as
   await page.clock.runFor(1000);
   await expect(page.locator('.stats .stat:first-child strong')).toHaveText(stopped);
   await expect(game).toHaveClass('running');
-  const directions = ['Right', 'Left', 'Right', 'Left'];
+  const directions = ['Right', 'Left', 'Right', 'Right'];
   for (let index = 0; index < directions.length; index++) {
     await expect(guide).toContainText('PRACTICE · ' + (index + 1) + '/4');
+    if (index === 3) {
+      await expect(guide).toContainText('Needle in green');
+      await expect(guide).toContainText('In red, use the clear branch.');
+      await page.keyboard.press('ArrowLeft');
+      await expect(guide).not.toContainText('Left branch selected');
+    }
     await page.keyboard.press('Arrow' + directions[index]);
     await expect(guide).toContainText(directions[index] + ' branch selected');
-    // Each lesson waits safely for the next alternating branch choice.
-    await page.clock.runFor(6000);
+    // Lesson four may already have the correct branch selected, so inspect
+    // the crossing guide before the train has time to lock that switch.
+    await page.clock.runFor(index === 2 ? 1500 : 6000);
   }
   await expect(page.getByRole('heading', { name: 'Practice complete' })).toBeVisible();
   await page.getByRole('button', { name: 'Main menu' }).click();

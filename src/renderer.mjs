@@ -11,6 +11,7 @@ import {
 } from './simulation.mjs';
 import { crashPose, crashParticles, particlePose, ghostWreckPose } from './crash.mjs';
 import { recordParticles } from './record.mjs';
+import { crossingForecast } from './crossingForecast.mjs';
 import { trainFor } from './shop.mjs';
 
 /** 2D renderer. A future Three.js renderer can implement this same interface. */
@@ -689,8 +690,7 @@ export function createCanvasRenderer(canvas) {
       [px, py] = pt(railX(local, side, part), i * LENGTH + local),
       r = clamp(sx * 0.9, 10, 24),
       xx = clamp(px + side * sx * 1.42, r + 3, W - r - 3);
-    const eta = Math.max(0, (i * LENGTH + part.check - run.d) / run.speed),
-      forecast = crossing(part, run.time + eta),
+    const forecast = crossingForecast(run, part),
       live = crossing(part, run.time);
     line(xx, py, xx, py + r * 1.6, '#283c32', Math.max(2, r * 0.18));
     line(px + side * sx * 0.67, py + r * 0.9, xx, py + r * 0.9, '#c6a76b', Math.max(1.2, r * 0.13));
