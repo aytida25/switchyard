@@ -191,6 +191,7 @@ function SettingsPanel({
   cinematic,
   toggleCamera,
   back,
+  openRecovery,
 }) {
   return (
     <div className="menu-help settings-panel" aria-label="Settings">
@@ -226,12 +227,19 @@ function SettingsPanel({
           <b>{cinematic}</b>
         </button>
       )}
+      {openRecovery && (
+        <button className="sound-setting" onClick={openRecovery}>
+          <span>Account recovery</span>
+          <b aria-hidden="true">›</b>
+        </button>
+      )}
     </div>
   );
 }
 
 function StartMenu({
   onPlay,
+  onPractice,
   rendererMode,
   cinematic,
   toggleCamera,
@@ -329,6 +337,7 @@ function StartMenu({
             cinematic={cinematic}
             toggleCamera={toggleCamera}
             back={() => setSettings(false)}
+            openRecovery={leaderboardConfigured ? () => setRecovery(true) : null}
           />
         ) : leaderboard ? (
           <Leaderboard back={() => setLeaderboard(false)} progress={progress} profile={profile} />
@@ -388,6 +397,10 @@ function StartMenu({
                 <i className="rule-dot timed" /> Amber crossing · time it for +4 pts
               </div>
             </div>
+            <button className="primary" onClick={onPractice}>
+              Guided practice
+            </button>
+            <p>Learn four junctions on the railway. No ranked score or spendable points.</p>
             <button className="menu-back" autoFocus onClick={() => setHelp(false)}>
               <Icon>
                 <path d="m10 5-7 7 7 7M3 12h18" />
@@ -407,7 +420,7 @@ function StartMenu({
               <p className="score-status">{progress.pending} run(s) awaiting sync</p>
             )}
             {progress?.unavailable ? (
-              <p className="score-status">Profile unavailable · restore it or start a new guest.</p>
+              <p className="score-status">Profile unavailable · open Settings to recover.</p>
             ) : leaderboardConfigured &&
               progress?.checked &&
               !progress.rankedReady &&
@@ -420,11 +433,6 @@ function StartMenu({
               !progress?.online && (
                 <p className="score-status">Playing offline · progress sync pending</p>
               )
-            )}
-            {leaderboardConfigured && (
-              <button className="menu-help-button" onClick={() => setRecovery(true)}>
-                Account recovery
-              </button>
             )}
             <button className="garage-link" onClick={() => setShop(true)} aria-label="Train shop">
               <span
@@ -486,6 +494,59 @@ function StartMenu({
     </section>
   );
 }
+function TutorialGuide({ lesson, controls }) {
+  const direction = lesson.side < 0 ? 'left' : 'right';
+  const status =
+    lesson.side === 0
+      ? 'Keep going'
+      : lesson.selected
+        ? direction === 'left'
+          ? 'Left branch selected'
+          : 'Right branch selected'
+        : (controls === 'swipe' ? 'Swipe ' + direction : 'Tap to switch ' + direction) +
+          ' · or press ' +
+          (lesson.side < 0 ? '←' : '→');
+  return (
+    <aside className="training-guide" aria-label="Guided practice" aria-live="polite">
+      <div className={'training-arrow' + (lesson.selected ? ' selected' : '')} aria-hidden="true">
+        {lesson.selected ? '✓' : lesson.side < 0 ? '←' : '→'}
+      </div>
+      <div className="training-copy">
+        <small>
+          PRACTICE · {lesson.lesson}/{lesson.total}
+        </small>
+        <strong>{lesson.title}</strong>
+        <p>{lesson.detail}</p>
+        <b>{status}</b>
+      </div>
+    </aside>
+  );
+}
+
+function TutorialResult({ failed, retry, menu }) {
+  return (
+    <section className="overlay" role="dialog" aria-modal="true" aria-labelledby="practice-title">
+      <div className="dialog">
+        <div className="dialog-mark" aria-hidden="true">
+          <RailMark />
+        </div>
+        <h2 id="practice-title">{failed ? 'Try the lesson again' : 'Practice complete'}</h2>
+        <p className="run-detail">
+          {failed
+            ? 'Read the guide and select the clear branch before each switch.'
+            : 'You learned clear branches, changing tracks, cargo and amber crossings. Ready for the real railway?'}
+        </p>
+        <button className="primary" autoFocus onClick={menu}>
+          Main menu
+        </button>
+        <button className="secondary" onClick={retry}>
+          Replay practice
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function PauseMenu({ resume, menu, state, toggleSound, toggleMusic, profile, setProfile }) {
   const [editing, setEditing] = React.useState(false);
   return (
@@ -603,6 +664,7 @@ export default function App() {
     canvasRef,
     state,
     start,
+    startTutorial,
     menu,
     switchTrack,
     selectTrack,
@@ -714,6 +776,7 @@ export default function App() {
       {state.mode === 'ready' && (
         <StartMenu
           onPlay={start}
+          onPractice={startTutorial}
           rendererMode={rendererMode}
           cinematic={cinematic}
           toggleCamera={toggleCamera}
@@ -736,6 +799,9 @@ export default function App() {
             location.reload();
           }}
         />
+      )}
+      {state.mode === 'running' && state.tutorial && (
+        <TutorialGuide lesson={state.tutorial} controls={controls} />
       )}
       {state.celebration && (
         <div className="record-celebration" role="status">
@@ -780,7 +846,10 @@ export default function App() {
           setProfile={setProfile}
         />
       )}
-      {state.mode === 'over' && (
+      {(state.mode === 'tutorial-complete' || (state.mode === 'over' && state.tutorial)) && (
+        <TutorialResult failed={state.mode === 'over'} retry={startTutorial} menu={menu} />
+      )}
+      {state.mode === 'over' && !state.tutorial && (
         <GameOver state={state} start={start} menu={menu} profile={profile} progress={progress} />
       )}
     </main>

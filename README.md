@@ -32,7 +32,7 @@ Browser tests use Playwright. Install a browser with `npx playwright install chr
 - `src/sound.mjs` and `src/music.mjs` manage the existing synthesized audio.
 - `tests/` covers simulation and controller behavior. `browser-tests/` checks controls, rendering, audio, and layout.
 
-The game runs entirely in the browser. High scores and preferences use local storage when available; no backend or database is required.
+The game simulation and rendering run in the browser. Local preview needs no backend; the hosted game uses Supabase for verified distance records, wallet, garage, and recoverable guest profiles.
 
 ## Controls and scoring
 
@@ -48,32 +48,36 @@ The app is built into `dist/` with relative asset URLs. A static host should pub
 
 ## Optional shared leaderboard
 
-The Switchyard GitHub Pages deployment uses the managed Supabase project by
-default. Other deployments can configure their own Supabase project. Local play
-and local personal bests still work without a backend. Players create a profile with a public name and avatar; each device competes under a random private ID, without a login. Profile changes pending a backend upgrade or network recovery are saved locally and retried when the game opens.
+The hosted game uses the managed Supabase project. Other deployments can configure
+their own project. A guest identity is created without a display name; naming
+the profile later publishes its existing verified best. Wallet, owned trains,
+and verified scores are synchronized to that identity. In Settings, Account
+recovery reveals a private recovery code for another device.
 
-1. Apply the migrations in `supabase/migrations/` to a dedicated Supabase project. Apply the player profiles migration before deploying the updated Edge Function.
-2. Deploy `supabase/functions/leaderboard` with both files in
-   `supabase/functions/_shared`. The function is publicly callable (JWT
-   verification off); it checks the full deterministic replay before writing a
-   score. The database itself denies direct anonymous writes and reads.
-3. For an alternative deployment, set GitHub repository Actions variables `VITE_SUPABASE_URL` and
-   `VITE_SUPABASE_PUBLISHABLE_KEY` to the project URL and public publishable key.
-   Never put the service-role or secret key into the client, GitHub variables or
-   source. The function uses its server-only environment variables and validates
-   the public API key before handling requests.
-4. Run the Pages workflow. The game link does not change.
+For an independent deployment:
 
-The server saves only each device's best verified result and returns the top ten names, avatars, scores and stages after the profile backend upgrade. Invincible runs never produce a replay. Runs longer
-than the replay limits keep their local score but cannot be ranked online. Replay
-verification rejects fabricated score values, but does not prevent automated
-players from producing valid run inputs. Device IDs are not accounts and can be
-lost when browser data is cleared.
+1. Apply the migrations in `supabase/migrations/`, then the reviewed
+   `supabase/phase1-progress.sql` and `supabase/phase1-finish.sql`.
+2. Deploy `supabase/functions/progress` with the shared simulation and replay
+   dependencies. See [Phase 1](docs/phase-1.md) for deployment order and security
+   details. The legacy leaderboard endpoint's write RPCs are frozen.
+3. Set GitHub Actions variables `VITE_SUPABASE_URL` and
+   `VITE_SUPABASE_PUBLISHABLE_KEY`. Never expose a service-role or secret key.
+4. Run the Pages workflow.
 
-When rules change, update `supabase/functions/_shared/simulation.mjs` and
-`supabase/functions/_shared/replay.mjs` from the matching `src/` files and
-increment the replay version for incompatible changes. Unit tests detect drift.
+Verified play uses one pre-issued ranked-run ticket, so a cached ticket supports
+one offline ranked run. Without a ticket, local practice is available. Completed
+eligible runs are queued for retry; interrupted ranked runs resume from a local
+checkpoint. Replay verification checks the server-recomputed results and prevents
+duplicate credits, but cannot eliminate all automation.
+
+When ranked rules change, update the shared server simulation and replay format
+with a versioned rollout. Tests detect drift between client and server.
 
 ### Garage and Ghost Train
 
-Complete normal runs to earn a separate wallet balance equal to your collected points. Spend wallet points on cosmetic locomotives in Train shop; the balance, purchases and equipped train persist in local browser storage on that device. Rankings and personal bests are not spent. Ghost Train runs earn no wallet points, and existing personal bests are not retroactively credited. Five taps on the logo reveal Cheat codes; GHOSTTRAIN enables a crimson psychedelic railway with non-fatal wrecks and returns to the menu. NORMAL restores regular play.
+Complete normal runs to earn a separate wallet balance equal to your collected points. Spend wallet points on cosmetic locomotives in Train shop; the balance, purchases and equipped train persist on the cloud profile in the hosted game (or locally in preview). Rankings and personal bests are not spent. Ghost Train runs earn no wallet points, and existing personal bests are not retroactively credited. Five taps on the logo reveal Cheat codes; GHOSTTRAIN enables a crimson psychedelic railway with non-fatal wrecks and returns to the menu. NORMAL restores regular play.
+
+### Phase 2: gameplay refinement
+
+**How to play > Guided practice** starts four optional lessons on real track geometry. The train waits before a switch until the correct branch is selected. Training pays no points and changes no record. See [Phase 2 design and acceptance checks](docs/phase-2.md).
