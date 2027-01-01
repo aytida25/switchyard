@@ -24,8 +24,9 @@ reading ahead and weighing optional rewards, not operating a menu.
   optional and available without the network; the primary Play action stays
   unchanged for experienced players.
 - Use the existing deterministic route seed 2: clear right, clear left, cargo
-  right, safe left beside an amber crossing. These lessons intentionally do not
-  demand a timed crossing; it is a higher-risk optional reward.
+  right, timed right at an amber crossing. The guide reads the same predicted
+  arrival as the gauge: green teaches the +4-point timed branch, red recommends
+  the always-clear branch. In normal play the timed reward remains optional.
 - A compact bottom guide presents a direction arrow, track cue and one action.
   The train approaches at a reduced pace and waits before the switch if the
   correct branch has not been selected. No pop-up blocks the track or forces

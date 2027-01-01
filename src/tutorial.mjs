@@ -1,4 +1,5 @@
 import { LENGTH, section, speedForProgress } from './simulation.mjs';
+import { crossingForecast } from './crossingForecast.mjs';
 
 export const TUTORIAL_SEED = 2;
 export const TUTORIAL_JUNCTIONS = 4;
@@ -13,16 +14,17 @@ const LESSONS = [
     title: 'Collect bonus cargo',
     detail: 'Both branches are clear. The cargo branch earns extra points.',
   },
-  {
-    title: 'Recognize the amber crossing',
-    detail: 'Amber is a timed risk. Choose the clear branch to stay safe.',
-  },
 ];
 
 export function tutorialGoal(run) {
   if (run.target >= TUTORIAL_JUNCTIONS) return null;
   const part = section(run.seed, run.target);
-  return { side: part.safe || part.cargo, stopAt: run.target * LENGTH + part.fork - 4 };
+  const forecast = part.risk ? crossingForecast(run, part) : null;
+  return {
+    side: forecast && !forecast.blocked ? part.risk : part.safe || part.cargo,
+    stopAt: run.target * LENGTH + part.fork - 4,
+    forecast,
+  };
 }
 
 export function tutorialGuide(run) {
@@ -41,7 +43,14 @@ export function tutorialGuide(run) {
     total: TUTORIAL_JUNCTIONS,
     side: goal.side,
     selected: run.selection === goal.side,
-    ...LESSONS[run.target],
+    ...(goal.forecast
+      ? {
+          title: 'Time the crossing',
+          detail: goal.forecast.blocked
+            ? 'Needle in red: take the clear branch. Green predicts a clear crossing.'
+            : 'Needle in green: take the timed branch for +4 pts. In red, use the clear branch.',
+        }
+      : LESSONS[run.target]),
   };
 }
 

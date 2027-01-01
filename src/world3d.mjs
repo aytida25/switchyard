@@ -11,6 +11,7 @@ import {
   incomingPose,
 } from './simulation.mjs';
 import { cameraPlan } from './camera.mjs';
+import { crossingForecast } from './crossingForecast.mjs';
 import {
   crashPose,
   crashParticles,
@@ -748,8 +749,7 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
                 c.crossingTrain,
                 ghostWreckPose(run.time - ghost.time, ghost.direction, 0, motionQuery.matches),
               );
-            const delta = Math.max(0, i * LENGTH + c.p.check - run.d) / run.speed;
-            c.forecast.update(crossing(c.p, run.time + delta).phase);
+            c.forecast.update(crossingForecast(run, c.p).phase);
             c.forecast.sprite.visible =
               !run.dead && !ghost && (i === run.target || (i === base && run.lastPass < i));
           }
