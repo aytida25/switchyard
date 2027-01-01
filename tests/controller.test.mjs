@@ -422,3 +422,80 @@ test('practice can be repeated and exited without changing local wallet or cheat
   assert.equal(game.state.tutorial.lesson, 1);
   assert.equal(game.state.invincible, false);
 });
+
+test('pace trial never uses a ticket or saves progress, and retries keep the trial rules', (t) => {
+  let tickets = 0;
+  let submissions = 0;
+  let checkpoints = 0;
+  const game = setup(t, {
+    controllerOptions: {
+      cloudGarage: true,
+      takeTicket: () => {
+        tickets++;
+        return { id: crypto.randomUUID(), seed: 1 };
+      },
+      onCompleted: () => submissions++,
+      checkpoint: {
+        load: () => null,
+        save: () => {
+          checkpoints++;
+          return true;
+        },
+        clear() {},
+      },
+    },
+  });
+  game.controller.startPaceTest();
+  assert.equal(game.state.paceTest, true);
+  assert.equal(game.state.practice, true);
+  assert.equal(game.state.tutorial, null);
+  // Steer down the safe branch for the first half minute.
+  for (let frame = 0; frame < 750; frame++) {
+    if (game.state.kind === 'blocked' || game.state.kind === 'timed') game.controller.action();
+    game.tick(50);
+  }
+  assert.equal(game.state.mode, 'running');
+  assert.equal(game.state.stage, 2);
+  assert(game.state.points > 0);
+  assert.equal(game.state.bestDistance, 0);
+  assert.equal(game.state.celebration, false);
+  game.controller.pause();
+  game.controller.menu();
+  assert.equal(game.state.paceTest, false);
+  assert.equal(game.state.garage.balance, 0);
+  assert.equal(tickets, 0);
+  assert.equal(submissions, 0);
+  assert.equal(checkpoints, 0);
+  game.controller.startPaceTest();
+  for (let i = 0; i < 150; i++) game.tick(50);
+  assert.equal(game.state.mode, 'over');
+  assert.equal(game.state.paceTest, true);
+  assert.equal(game.state.completedReplay, null);
+  game.controller.action();
+  assert.equal(game.state.mode, 'running');
+  assert.equal(game.state.paceTest, true);
+  game.controller.pause();
+  game.controller.menu();
+  game.controller.start();
+  assert.equal(game.state.paceTest, false);
+  assert.equal(game.state.practice, false);
+  assert.equal(tickets, 1);
+  assert(checkpoints > 0);
+});
+
+test('local pace trial remains unranked and restores a selected cheat on exit', (t) => {
+  const game = setup(t, { savedBest: '10' });
+  game.controller.enterCheat('GHOSTTRAIN');
+  game.controller.startPaceTest();
+  assert.equal(game.state.invincible, false);
+  game.controller.selectTrack(1);
+  for (let i = 0; i < 140; i++) game.tick(50);
+  assert(game.state.points > 0);
+  assert.equal(game.state.bestDistance, 10);
+  assert.equal(game.state.completedReplay, null);
+  game.controller.pause();
+  game.controller.menu();
+  assert.equal(game.state.invincible, true);
+  assert.equal(game.state.garage.balance, 0);
+  assert.equal(game.state.bestDistance, 10);
+});

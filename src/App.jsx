@@ -95,7 +95,15 @@ function Hud({ state, pause, toggleCamera, cinematic, rendererMode }) {
   return (
     <>
       <div className="hud" inert={!active}>
-        <div id="pace" className="pace" title="Progress to next whole speed multiplier">
+        <div
+          id="pace"
+          className="pace"
+          title={
+            state.paceTest
+              ? 'Progress to trial maximum speed'
+              : 'Progress to next whole speed multiplier'
+          }
+        >
           <strong className="stage-name">LEVEL {state.stage}</strong>
           <span className="stage-district">{state.stageName.toUpperCase()}</span>
           <div className="pace-row">
@@ -107,7 +115,13 @@ function Hud({ state, pause, toggleCamera, cinematic, rendererMode }) {
         </div>
         <div className="stats">
           <div className="stat">
-            <span>{state.invincible ? 'INVINCIBLE · DISTANCE' : 'DISTANCE'}</span>
+            <span>
+              {state.paceTest
+                ? 'TEST DISTANCE'
+                : state.invincible
+                  ? 'INVINCIBLE · DISTANCE'
+                  : 'DISTANCE'}
+            </span>
             <strong>{formatDistance(state.distance)}</strong>
           </div>
           <div className="stat best">
@@ -192,6 +206,7 @@ function SettingsPanel({
   toggleCamera,
   back,
   openRecovery,
+  onPaceTest,
 }) {
   return (
     <div className="menu-help settings-panel" aria-label="Settings">
@@ -227,6 +242,10 @@ function SettingsPanel({
           <b>{cinematic}</b>
         </button>
       )}
+      <button className="sound-setting" onClick={onPaceTest}>
+        <span>Speed test</span>
+        <b>Unranked</b>
+      </button>
       {openRecovery && (
         <button className="sound-setting" onClick={openRecovery}>
           <span>Account recovery</span>
@@ -240,6 +259,7 @@ function SettingsPanel({
 function StartMenu({
   onPlay,
   onPractice,
+  onPaceTest,
   rendererMode,
   cinematic,
   toggleCamera,
@@ -260,7 +280,6 @@ function StartMenu({
   const [shop, setShop] = React.useState(false);
   const [showProfile, setShowProfile] = React.useState(false);
   const [settings, setSettings] = React.useState(false);
-  const [help, setHelp] = React.useState(false);
   const [leaderboard, setLeaderboard] = React.useState(false);
   const [cheats, setCheats] = React.useState(false);
   const [code, setCode] = React.useState('');
@@ -275,7 +294,6 @@ function StartMenu({
       taps.current = { count: 0, started: now };
       setShop(false);
       setRecovery(false);
-      setHelp(false);
       setLeaderboard(false);
       setShowProfile(false);
       setSettings(false);
@@ -289,9 +307,7 @@ function StartMenu({
       <div className="menu-vignette" aria-hidden="true" />
       <div
         className="menu-panel"
-        data-menu-subview={
-          showProfile || settings || help || leaderboard || cheats || shop || recovery
-        }
+        data-menu-subview={showProfile || settings || leaderboard || cheats || shop || recovery}
       >
         <div className="menu-heading">
           <button className="menu-mark" aria-label="Switchyard logo" onClick={revealCheats}>
@@ -338,6 +354,7 @@ function StartMenu({
             toggleCamera={toggleCamera}
             back={() => setSettings(false)}
             openRecovery={leaderboardConfigured ? () => setRecovery(true) : null}
+            onPaceTest={onPaceTest}
           />
         ) : leaderboard ? (
           <Leaderboard back={() => setLeaderboard(false)} progress={progress} profile={profile} />
@@ -379,35 +396,6 @@ function StartMenu({
               <span>Back</span>
             </button>
           </form>
-        ) : help ? (
-          <div className="menu-help" aria-label="How to play">
-            <h2>How to play</h2>
-            <p>
-              Tap or swipe before a fork, depending on your mobile control setting. On desktop,
-              click or press Space. Left and right arrows select a branch directly.
-            </p>
-            <div className="menu-rules">
-              <div>
-                <i className="rule-dot clear" /> Clear track
-              </div>
-              <div>
-                <i className="rule-dot danger" /> Incoming train
-              </div>
-              <div>
-                <i className="rule-dot timed" /> Amber crossing · time it for +4 pts
-              </div>
-            </div>
-            <button className="primary" onClick={onPractice}>
-              Guided practice
-            </button>
-            <p>Learn four junctions on the railway. No ranked score or spendable points.</p>
-            <button className="menu-back" autoFocus onClick={() => setHelp(false)}>
-              <Icon>
-                <path d="m10 5-7 7 7 7M3 12h18" />
-              </Icon>
-              <span>Back</span>
-            </button>
-          </div>
         ) : (
           <>
             {message && (
@@ -474,7 +462,7 @@ function StartMenu({
               <PlayIcon />
             </button>
             <div className="menu-navigation">
-              <button className="menu-help-button" onClick={() => setHelp(true)}>
+              <button className="menu-help-button" onClick={onPractice}>
                 How to play
               </button>
               <button className="menu-help-button" onClick={() => setLeaderboard(true)}>
@@ -604,7 +592,9 @@ function GameOver({ state, start, menu, profile, progress }) {
         <div className="dialog-mark" aria-hidden="true">
           <RailMark />
         </div>
-        <span className="over-tag">{state.record ? 'NEW BEST!' : 'RUN COMPLETE'}</span>
+        <span className="over-tag">
+          {state.paceTest ? 'SPEED TEST COMPLETE' : state.record ? 'NEW BEST!' : 'RUN COMPLETE'}
+        </span>
         <h2 id="game-over-title">{state.reason}</h2>
         <div className="final-stats">
           <div>
@@ -626,9 +616,11 @@ function GameOver({ state, start, menu, profile, progress }) {
         </div>
         <ScoreSubmission state={state} profile={profile} progress={progress} />
         <button className="primary" autoFocus onClick={start}>
-          {leaderboardConfigured && !progress?.rankedReady && !state.invincible
-            ? 'Practice again'
-            : 'Play again'}
+          {state.paceTest
+            ? 'Test again'
+            : leaderboardConfigured && !progress?.rankedReady && !state.invincible
+              ? 'Practice again'
+              : 'Play again'}
         </button>
         <button className="secondary" onClick={menu}>
           Main menu
@@ -665,6 +657,7 @@ export default function App() {
     state,
     start,
     startTutorial,
+    startPaceTest,
     menu,
     switchTrack,
     selectTrack,
@@ -777,6 +770,7 @@ export default function App() {
         <StartMenu
           onPlay={start}
           onPractice={startTutorial}
+          onPaceTest={startPaceTest}
           rendererMode={rendererMode}
           cinematic={cinematic}
           toggleCamera={toggleCamera}
@@ -850,7 +844,13 @@ export default function App() {
         <TutorialResult failed={state.mode === 'over'} retry={startTutorial} menu={menu} />
       )}
       {state.mode === 'over' && !state.tutorial && (
-        <GameOver state={state} start={start} menu={menu} profile={profile} progress={progress} />
+        <GameOver
+          state={state}
+          start={state.paceTest ? startPaceTest : start}
+          menu={menu}
+          profile={profile}
+          progress={progress}
+        />
       )}
     </main>
   );

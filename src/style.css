@@ -359,38 +359,6 @@ canvas {
   line-height: 1.65;
 }
 
-.menu-rules {
-  display: grid;
-  gap: 12px;
-  font-size: 12px;
-  color: #e0e5ef;
-}
-
-.menu-rules > div {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.rule-dot {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  border-radius: 50%;
-}
-
-.rule-dot.clear {
-  background: #a5d8b6;
-}
-
-.rule-dot.danger {
-  background: #ff8d85;
-}
-
-.rule-dot.timed {
-  background: var(--accent);
-}
-
 /* Compact instrument panels keep the track in view during play. */
 .hud {
   position: absolute;
@@ -989,11 +957,6 @@ canvas {
   .menu-help p {
     font-size: 12px;
     line-height: 1.5;
-  }
-
-  .menu-rules {
-    gap: 8px;
-    font-size: 11px;
   }
 
   .dialog {

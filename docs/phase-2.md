@@ -20,7 +20,7 @@ reading ahead and weighing optional rewards, not operating a menu.
 
 ### Guided practice design
 
-- Open **How to play > Guided practice** from the main menu. Always replayable,
+- Open **How to play** from the main menu to immediately start guided practice. Always replayable,
   optional and available without the network; the primary Play action stays
   unchanged for experienced players.
 - Use the existing deterministic route seed 2: clear right, clear left, cargo
@@ -75,3 +75,61 @@ reaction times; they identify the urgency of onboarding and speed calibration.
 Rule changes in 2.2 and 2.3 require a replay-version and backend compatibility
 plan before release. This milestone intentionally changes no ranked physics,
 scoring, database, or verification rules.
+
+## 2.2: Difficulty and speed trial
+
+### Game design goals
+
+- Build challenge gradually with reading and decision-making, not simply
+  faster movement. Keep the familiar starting speed of 1.0×.
+- Set an initial target of at least 1.5 simulated seconds between switch locks,
+  even with the shortest spacing in current track geometry. This is a design
+  target, not a measured human reaction time or a guarantee of visual cue time.
+- Keep the acceleration continuous: no speed jump when crossing a stage or
+  collecting cargo. Reach a hard ceiling of 2.6× near 19 km. Later difficulty
+  should come from readable patterns, not endlessly shrinking switch windows.
+
+### Playable candidate
+
+Use **Settings > Speed test** to try the candidate curve on a repeatable seed
+(2), with normal collisions, cargo, timed crossings, mobile controls and
+camera. It is a regular endless run, not the four-lesson guided tutorial.
+The speed gauge fills toward the trial ceiling. Retry keeps the same seed,
+so a player can compare attempts. No new ticket is consumed; no checkpoint,
+best, leaderboard result or shop balance is changed. Returning to Play uses
+the existing ranked curve and restores the prior cheat preference.
+
+The trial uses the existing 30 Hz fixed-step clock and unchanged collision
+rules. Only the speed formula changes on this path. Normal ranked runs,
+legacy proofs and in-progress checkpoints still use the original formula.
+
+### Measured comparison
+
+Seed 2, ideal safe-branch driver at 30 Hz, no rendering slowdown or delay:
+
+| Level entry | Distance | Current speed | Trial speed | Current segment time | Trial segment time |
+| ----------- | -------- | ------------- | ----------- | -------------------- | ------------------ |
+| 2           | 2.73 km  | 1.88×         | 1.59×       | 2.39 s               | 2.81 s             |
+| 3           | 5.33 km  | 2.72×         | 2.00×       | 1.65 s               | 2.24 s             |
+| 4           | 7.93 km  | 3.44×         | 2.28×       | 1.30 s               | 1.96 s             |
+| 5           | 10.53 km | 3.87×         | 2.46×       | 1.16 s               | 1.82 s             |
+| 6           | 13.13 km | 4.17×         | 2.55×       | 1.07 s               | 1.76 s             |
+| 10          | 23.53 km | 4.89×         | 2.60×       | 0.92 s               | 1.72 s             |
+
+The segment time is 26 world units divided by speed at the level entry,
+not time from actually noticing a cue. Across seeds 1–32, all 32 ideal
+safe-branch runs cleared 100 junctions with each curve; shortest measured
+lock-to-lock interval was 0.80 s on current rules and 1.53 s on the trial.
+Reproduce with `node scripts/benchmark-pace.mjs`.
+
+### Playtest and release gate
+
+- Try three runs on the phone using the same camera and controls. Record
+  distance, failure reason and whether levels 1–3 feel slow, comfortable or
+  abrupt. Try tap and swipe separately; avoid treating ideal simulation
+  results as human feedback.
+- Compare against normal Play, including the first district change.
+- Do not promote the new curve to ranked until we decide how to compare old
+  and new leaderboard records. A ranked rollout requires a versioned proof
+  and server-issued ticket, old checkpoint compatibility, and backend-first
+  deployment; no database migration is needed for this test.
