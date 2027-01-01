@@ -110,7 +110,13 @@ export function section(seed, index, trialRoute = false) {
       : ['passenger', 'freight', 'express', 'maintenance'][Math.floor(random(seed, index, 2) * 4)];
   const cars = kind === 'freight' ? 2 : kind === 'passenger' ? 1 : 0;
   const ratio = { passenger: 0.82, freight: 0.73, express: 1.04, maintenance: 0.76 }[kind];
-  const shape = dual ? 3 : index === 0 ? 0 : index === 1 ? 1 : Math.floor(random(seed, index, 5) * 4);
+  const shape = dual
+    ? 3
+    : index === 0
+      ? 0
+      : index === 1
+        ? 1
+        : Math.floor(random(seed, index, 5) * 4);
   const fork = [4, 3.1, 5.6, 4.7][shape],
     check = [14, 13.2, 15.6, 14.9][shape];
   const peak = [10, 8.8, 11.5, 10.4][shape],

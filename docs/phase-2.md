@@ -166,12 +166,12 @@ test by a harder unranked candidate.
 
 | Level entry | Trial 1 | Trial 2 | Trial 2 nominal segment time |
 | ----------- | ------- | ------- | ---------------------------- |
-| 2 | 1.59× | 1.69× | 2.65 s |
-| 3 | 2.00× | 2.26× | 1.99 s |
-| 4 | 2.28× | 2.74× | 1.64 s |
-| 5 | 2.46× | 3.12× | 1.44 s |
-| 6 | 2.55× | 3.35× | 1.34 s |
-| 8 | 2.60× | 3.40× | 1.32 s |
+| 2           | 1.59×   | 1.69×   | 2.65 s                       |
+| 3           | 2.00×   | 2.26×   | 1.99 s                       |
+| 4           | 2.28×   | 2.74×   | 1.64 s                       |
+| 5           | 2.46×   | 3.12×   | 1.44 s                       |
+| 6           | 2.55×   | 3.35×   | 1.34 s                       |
+| 8           | 2.60×   | 3.40×   | 1.32 s                       |
 
 The ideal driver clears 100 junctions in all 64 tested trial seeds, with
 a minimum measured switch lock interval of 1.167 s. Test paired phase

@@ -737,7 +737,12 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
               run.time,
               !motionQuery.matches && !run.dead,
             );
-            if (wreck && run.crash.reason === 'Crossing train' && i === run.crash.index && run.locks[i] === gate.risk) {
+            if (
+              wreck &&
+              run.crash.reason === 'Crossing train' &&
+              i === run.crash.index &&
+              run.locks[i] === gate.risk
+            ) {
               crossingTrain.position.y = 0;
               crossingTrain.position.z = -gate.check;
               crossingTrain.rotation.set(0, Math.PI / 2, 0);

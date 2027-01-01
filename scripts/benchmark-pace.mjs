@@ -65,7 +65,9 @@ if (process.argv[1]?.endsWith('benchmark-pace.mjs')) {
     ['current', undefined],
     ['trial', trialSpeed],
   ]) {
-    const runs = Array.from({ length: 32 }, (_, index) => measurePace(index + 1, speedRule, 100, name === 'trial'));
+    const runs = Array.from({ length: 32 }, (_, index) =>
+      measurePace(index + 1, speedRule, 100, name === 'trial'),
+    );
     console.log(
       JSON.stringify({
         name,
