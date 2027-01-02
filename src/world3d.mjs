@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createGraphicsEffects } from './graphics3d.mjs';
+import { DEFAULT_GRAPHICS } from './graphicsSettings.mjs';
 import {
   LENGTH,
   section,
@@ -366,12 +368,16 @@ function makeSection(index, seed, ghost = false, trialRoute = false) {
   };
 }
 
-export function createWorldRenderer(input, { cinematic = () => true, onFallback } = {}) {
+export function createWorldRenderer(
+  input,
+  { cinematic = () => true, graphics = () => DEFAULT_GRAPHICS, onFallback } = {},
+) {
   const canvas = document.createElement('canvas');
   canvas.className = 'world-canvas';
   canvas.setAttribute('aria-hidden', 'true');
   let renderer,
     observer,
+    effects,
     scene,
     sun,
     disposed = false,
@@ -402,6 +408,7 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
     disposed = true;
     observer?.disconnect();
     canvas.removeEventListener('webglcontextlost', lost);
+    effects?.dispose();
     if (scene) trackResources(scene);
     for (const resource of resources) resource.dispose();
     sun?.shadow.dispose();
@@ -430,6 +437,7 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
     const camera = new THREE.PerspectiveCamera(58, 1, 0.2, 166);
     scene.background = color(PALETTES[0].sky);
     scene.fog = new THREE.Fog(PALETTES[0].fog, 40, 114);
+    effects = createGraphicsEffects(renderer, scene, camera);
     const hemi = new THREE.HemisphereLight('#d0edff', '#78926a', 1.65);
     sun = new THREE.DirectionalLight('#ffe4b0', 2.35);
     sun.position.set(-23, 36, 12);
@@ -648,6 +656,7 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
+      effects.resize(w, h);
     }
     observer = new ResizeObserver(resize);
     observer.observe(input);
@@ -679,6 +688,7 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
     }
     function draw(run, mode, time, dt, crashAge = 0, recordAge = -1) {
       if (disposed) return;
+      const settings = graphics();
       if (mode !== 'paused') decorativeTime += Math.max(0, dt);
       if ((run.trainModel ?? 'golden') !== trainKind) {
         scene.remove(train, wagon);
@@ -735,7 +745,7 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
               crossingTrain,
               -position,
               run.time,
-              !motionQuery.matches && !run.dead,
+              settings.particles && !motionQuery.matches && !run.dead,
             );
             if (
               wreck &&
@@ -798,7 +808,7 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
             pitch = Math.atan2(after.y - before.y, Math.hypot(0.24, after.x - before.x));
           obj.position.set(here.x, here.y + 0.22, run.d - d);
           obj.rotation.set(-pitch, Math.PI + yaw, 0, 'YXZ');
-          animateTrainModel(obj, -d, run.time, !motionQuery.matches && !run.dead && !ghost);
+          animateTrainModel(obj, -d, run.time, settings.particles && !motionQuery.matches && !run.dead && !ghost);
           if (ghost)
             applyWreck(
               obj,
@@ -837,15 +847,21 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
         train,
         run.d,
         mode === 'ready' ? time : run.time,
-        !motionQuery.matches && !run.dead,
+        settings.particles && !motionQuery.matches && !run.dead,
       );
       animateTrainModel(wagon, run.d - 3.3, run.time, false);
       if (wreck) {
         applyWreck(train, wreck.engine, shadows[0]);
         applyWreck(wagon, wreck.wagon, shadows[1]);
       }
-      drawCrash(run, crashAge);
-      drawRecord(run, recordAge);
+      if (settings.particles) {
+        drawCrash(run, crashAge);
+        drawRecord(run, recordAge);
+      } else {
+        for (const mesh of [...crashMeshes, ...recordMeshes]) mesh.visible = false;
+        for (const p of particles) fx.remove(p.mesh);
+        particles.length = 0;
+      }
       const ready = mode === 'ready';
       // A showcase camera is used only on the menu. Starting or resuming gameplay
       // uses the exact pre-existing junction camera plan.
@@ -919,7 +935,6 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
           ? { ...GHOST_DISTRICT, fill: 1.25 + pulse * 0.35 }
           : PALETTES[run.stage % 4],
         blend = first ? 1 : 1 - Math.exp(-Math.max(0, dt) * 0.78);
-      scene.background.lerp(targetColor.set(pal.sky), blend);
       scene.fog.color.lerp(targetColor.set(pal.fog), blend);
       hemi.color.lerp(targetColor.set(pal.ambient), blend);
       hemi.groundColor.lerp(targetColor.set(pal.ground), blend);
@@ -955,7 +970,15 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
         camera.lookAt(look);
       }
       first = false;
-      renderer.render(scene, camera);
+      effects.render(settings, {
+        chunks,
+        palette: pal,
+        ghost: run.invincible,
+        speed: run.speed,
+        moving: mode === 'running',
+        reduced: motionQuery.matches,
+        blend,
+      });
       if (wreck) {
         camera.position.x -= wreck.shakeX;
         camera.position.y -= wreck.shakeY;
@@ -963,6 +986,7 @@ export function createWorldRenderer(input, { cinematic = () => true, onFallback 
       }
     }
     function burst(x, z, count, type, time) {
+      if (!graphics().particles) return;
       for (let i = 0; i < count; i++) {
         const m = new THREE.Mesh(particleGeo, particleMats[type === 'crash' ? 2 : i % 2]);
         fx.add(m);
