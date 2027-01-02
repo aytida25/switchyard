@@ -18,7 +18,9 @@ function surfaceMap(roughness) {
       const u = (x / size) * Math.PI * 2;
       const v = (y / size) * Math.PI * 2;
       const grain =
-        0.5 + 0.23 * Math.sin(3 * u + 2 * v) + 0.16 * Math.cos(5 * u - 3 * v) +
+        0.5 +
+        0.23 * Math.sin(3 * u + 2 * v) +
+        0.16 * Math.cos(5 * u - 3 * v) +
         0.08 * Math.sin(13 * u + 11 * v);
       const val = Math.round(255 * (roughness ? 0.28 + grain * 0.62 : grain));
       const offset = (y * size + x) * 4;
@@ -50,7 +52,11 @@ function hdrSky(palette) {
     const up = Math.sin(latitude);
     for (let x = 0; x < width; x++) {
       const longitude = Math.PI * 2 * ((x + 0.5) / width - 0.5);
-      dir.set(Math.cos(latitude) * Math.cos(longitude), up, Math.cos(latitude) * Math.sin(longitude));
+      dir.set(
+        Math.cos(latitude) * Math.cos(longitude),
+        up,
+        Math.cos(latitude) * Math.sin(longitude),
+      );
       c.copy(horizon).lerp(up > 0 ? zenith : ground, Math.sqrt(Math.abs(up)));
       if (up > 0) {
         const dot = Math.max(0, dir.dot(sun));
@@ -167,7 +173,9 @@ const isBridge = (index, p) =>
 
 export function createGraphicsEffects(renderer, scene, camera) {
   let composer, regularPass, aoPass, lookPass, outputPass;
-  let postKey = '', width = 1, height = 1;
+  let postKey = '',
+    width = 1,
+    height = 1;
   let skyTexture, skyTarget, skyKey;
   const background = new THREE.Color();
   const skyColor = new THREE.Color();
@@ -277,7 +285,7 @@ export function createGraphicsEffects(renderer, scene, camera) {
       const uv = terrainGeometry.attributes.uv;
       const colors = [];
       for (let i = 0; i < uv.count; i++) {
-        const shade = 0.90 + 0.10 * Math.sin(uv.getX(i) * 24) * Math.cos(uv.getY(i) * 18);
+        const shade = 0.9 + 0.1 * Math.sin(uv.getX(i) * 24) * Math.cos(uv.getY(i) * 18);
         colors.push(shade, shade, shade);
       }
       terrainGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -350,7 +358,11 @@ export function createGraphicsEffects(renderer, scene, camera) {
     }
     const candidates = [...chunks.entries()]
       .filter(([i, chunk]) => isBridge(i, chunk.p))
-      .sort((a, b) => Math.abs(a[1].group.position.z - LENGTH / 2) - Math.abs(b[1].group.position.z - LENGTH / 2));
+      .sort(
+        (a, b) =>
+          Math.abs(a[1].group.position.z - LENGTH / 2) -
+          Math.abs(b[1].group.position.z - LENGTH / 2),
+      );
     reflector.visible = candidates.length > 0;
     if (reflector.visible) {
       reflector.position.set(0, -4.67, candidates[0][1].group.position.z - LENGTH / 2);

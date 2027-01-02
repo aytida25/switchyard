@@ -25,10 +25,6 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - name: Show generated formatting diff (draft only)
-        run: |
-          npm run format
-          git diff --no-ext-diff
       - run: npm run format:check
       - run: npm run lint
       - run: npm test

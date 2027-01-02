@@ -57,16 +57,21 @@ test('all optional 3D effects render together and can be disabled without losing
   await page.addInitScript(
     ({ key, options }) => {
       if (!localStorage.getItem(key))
-        localStorage.setItem(key, JSON.stringify(Object.fromEntries(options.map((id) => [id, true]))));
+        localStorage.setItem(
+          key,
+          JSON.stringify(Object.fromEntries(options.map((id) => [id, true]))),
+        );
     },
     { key: GRAPHICS_KEY, options: GRAPHICS_OPTIONS.map(([id]) => id) },
   );
   await page.goto('/');
   const game = page.locator('#game');
   await expect(game).toHaveAttribute('data-renderer', '3D');
-  await page.locator('.world-canvas').evaluate(
-    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
-  );
+  await page
+    .locator('.world-canvas')
+    .evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Graphics', exact: true }).click();
   await expect(page.getByRole('switch', { name: 'Ambient occlusion' })).toHaveAttribute(

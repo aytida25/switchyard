@@ -317,7 +317,9 @@ function StartMenu({
       <div className="menu-vignette" aria-hidden="true" />
       <div
         className="menu-panel"
-        data-menu-subview={showProfile || settings || showGraphics || leaderboard || cheats || shop || recovery}
+        data-menu-subview={
+          showProfile || settings || showGraphics || leaderboard || cheats || shop || recovery
+        }
       >
         <div className="menu-heading">
           <button className="menu-mark" aria-label="Switchyard logo" onClick={revealCheats}>

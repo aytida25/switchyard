@@ -808,7 +808,12 @@ export function createWorldRenderer(
             pitch = Math.atan2(after.y - before.y, Math.hypot(0.24, after.x - before.x));
           obj.position.set(here.x, here.y + 0.22, run.d - d);
           obj.rotation.set(-pitch, Math.PI + yaw, 0, 'YXZ');
-          animateTrainModel(obj, -d, run.time, settings.particles && !motionQuery.matches && !run.dead && !ghost);
+          animateTrainModel(
+            obj,
+            -d,
+            run.time,
+            settings.particles && !motionQuery.matches && !run.dead && !ghost,
+          );
           if (ghost)
             applyWreck(
               obj,

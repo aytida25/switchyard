@@ -1,4 +1,3 @@
-import React from 'react';
 import { DEFAULT_GRAPHICS, GRAPHICS_OPTIONS } from './graphicsSettings.mjs';
 
 export function GraphicsPanel({ graphics, setGraphics, rendererMode, back }) {
