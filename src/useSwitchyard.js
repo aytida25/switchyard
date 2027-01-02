@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createGameController, initialSnapshot } from './controller.mjs';
 import { createPreferredRenderer } from './preferredRenderer.mjs';
+import { readGraphics, saveGraphics } from './graphicsSettings.mjs';
 function getCamera() {
   try {
     const v = localStorage.getItem('switchyard-rail-camera');
@@ -15,6 +16,13 @@ export function useSwitchyard(controllerOptions = {}) {
     cameraRef = useRef(getCamera());
   const options = useRef(controllerOptions);
   const [state, setState] = useState(initialSnapshot);
+  const [graphics, setGraphicsState] = useState(readGraphics);
+  const graphicsRef = useRef(graphics);
+  function setGraphics(value) {
+    const next = saveGraphics(value);
+    graphicsRef.current = next;
+    setGraphicsState(next);
+  }
   const [cinematic, setCinematic] = useState(cameraRef.current),
     [rendererMode, setRendererMode] = useState('3D');
   useEffect(() => {
@@ -24,6 +32,7 @@ export function useSwitchyard(controllerOptions = {}) {
       rendererFactory: (canvas) =>
         createPreferredRenderer(canvas, {
           cinematic: () => cameraRef.current,
+          graphics: () => graphicsRef.current,
           onMode: setRendererMode,
         }),
     });
@@ -53,6 +62,8 @@ export function useSwitchyard(controllerOptions = {}) {
     state,
     cinematic,
     rendererMode,
+    graphics,
+    setGraphics,
     toggleCamera,
     start: () => controller.current?.start(),
     startTutorial: () => controller.current?.startTutorial(),

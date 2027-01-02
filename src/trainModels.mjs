@@ -6,11 +6,19 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 16);
 const sphereGeo = new THREE.IcosahedronGeometry(1, 1);
-const paint = new THREE.MeshStandardMaterial({
+const paint = new THREE.MeshPhysicalMaterial({
   vertexColors: true,
   roughness: 0.61,
   metalness: 0.12,
 });
+export function setTrainClearcoat(enabled) {
+  const value = enabled ? 0.85 : 0;
+  if (paint.clearcoat !== value) {
+    paint.clearcoat = value;
+    paint.clearcoatRoughness = 0.2;
+    paint.needsUpdate = true;
+  }
+}
 const light = new THREE.MeshBasicMaterial({ vertexColors: true });
 const cache = new Map();
 const smokeMaterials = [0.34, 0.25, 0.16].map(

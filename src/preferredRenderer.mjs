@@ -2,18 +2,18 @@ import { createWorldRenderer } from './world3d.mjs';
 import { createCanvasRenderer } from './renderer.mjs';
 export function createPreferredRenderer(
   canvas,
-  { cinematic = () => true, onMode = () => {} } = {},
+  { cinematic = () => true, graphics, onMode = () => {} } = {},
 ) {
   let renderer,
     disposed = false;
   function fallback() {
     if (disposed) return;
     renderer?.dispose();
-    renderer = createCanvasRenderer(canvas);
+    renderer = createCanvasRenderer(canvas, { graphics });
     onMode('2D');
   }
   try {
-    renderer = createWorldRenderer(canvas, { cinematic, onFallback: fallback });
+    renderer = createWorldRenderer(canvas, { cinematic, graphics, onFallback: fallback });
     onMode('3D');
   } catch {
     fallback();

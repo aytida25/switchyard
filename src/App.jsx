@@ -7,6 +7,7 @@ import { getOrCreatePlayer, createProgressStore, restorePlayer, freshGuest } fro
 import { createCheckpointStore, bestKey } from './checkpoint.mjs';
 import { Recovery } from './Recovery.jsx';
 import { Shop } from './Shop.jsx';
+import { GraphicsPanel } from './GraphicsPanel.jsx';
 import { formatDistance, formatPoints, trainFor } from './shop.mjs';
 import { readControls, saveControls, swipeDirection } from './controls.mjs';
 
@@ -206,6 +207,7 @@ function SettingsPanel({
   toggleCamera,
   back,
   openRecovery,
+  openGraphics,
   onPaceTest,
 }) {
   return (
@@ -242,6 +244,10 @@ function SettingsPanel({
           <b>{cinematic}</b>
         </button>
       )}
+      <button className="sound-setting" onClick={openGraphics}>
+        <span>Graphics</span>
+        <b aria-hidden="true">›</b>
+      </button>
       <button className="sound-setting" onClick={onPaceTest}>
         <span>Speed test</span>
         <b>Unranked</b>
@@ -260,6 +266,8 @@ function StartMenu({
   onPlay,
   onPractice,
   onPaceTest,
+  graphics,
+  setGraphics,
   rendererMode,
   cinematic,
   toggleCamera,
@@ -280,6 +288,7 @@ function StartMenu({
   const [shop, setShop] = React.useState(false);
   const [showProfile, setShowProfile] = React.useState(false);
   const [settings, setSettings] = React.useState(false);
+  const [showGraphics, setShowGraphics] = React.useState(false);
   const [leaderboard, setLeaderboard] = React.useState(false);
   const [cheats, setCheats] = React.useState(false);
   const [code, setCode] = React.useState('');
@@ -297,6 +306,7 @@ function StartMenu({
       setLeaderboard(false);
       setShowProfile(false);
       setSettings(false);
+      setShowGraphics(false);
       setCheats(true);
       setMessage('');
       setCode('');
@@ -307,7 +317,9 @@ function StartMenu({
       <div className="menu-vignette" aria-hidden="true" />
       <div
         className="menu-panel"
-        data-menu-subview={showProfile || settings || leaderboard || cheats || shop || recovery}
+        data-menu-subview={
+          showProfile || settings || showGraphics || leaderboard || cheats || shop || recovery
+        }
       >
         <div className="menu-heading">
           <button className="menu-mark" aria-label="Switchyard logo" onClick={revealCheats}>
@@ -342,6 +354,13 @@ function StartMenu({
             reset={reset}
             back={() => setRecovery(false)}
           />
+        ) : showGraphics ? (
+          <GraphicsPanel
+            graphics={graphics}
+            setGraphics={setGraphics}
+            rendererMode={rendererMode}
+            back={() => setShowGraphics(false)}
+          />
         ) : settings ? (
           <SettingsPanel
             state={state}
@@ -354,6 +373,7 @@ function StartMenu({
             toggleCamera={toggleCamera}
             back={() => setSettings(false)}
             openRecovery={leaderboardConfigured ? () => setRecovery(true) : null}
+            openGraphics={() => setShowGraphics(true)}
             onPaceTest={onPaceTest}
           />
         ) : leaderboard ? (
@@ -666,6 +686,8 @@ export default function App() {
     toggleMusic,
     cinematic,
     rendererMode,
+    graphics,
+    setGraphics,
     toggleCamera,
     enterCheat,
     purchaseTrain: localPurchase,
@@ -772,6 +794,8 @@ export default function App() {
           onPlay={start}
           onPractice={startTutorial}
           onPaceTest={startPaceTest}
+          graphics={graphics}
+          setGraphics={setGraphics}
           rendererMode={rendererMode}
           cinematic={cinematic}
           toggleCamera={toggleCamera}

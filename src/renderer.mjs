@@ -16,7 +16,7 @@ import { CROSSING_ARCS, crossingForecast } from './crossingForecast.mjs';
 import { trainFor } from './shop.mjs';
 
 /** 2D renderer. A future Three.js renderer can implement this same interface. */
-export function createCanvasRenderer(canvas) {
+export function createCanvasRenderer(canvas, { graphics = () => ({ particles: true }) } = {}) {
   const ctx = canvas.getContext('2d');
   let run = createRun(1),
     mode = 'ready',
@@ -828,7 +828,7 @@ export function createCanvasRenderer(canvas) {
     }
     line(x, y, wx, wy, '#283d2c', Math.max(2, sx * 0.15));
     engine(wx, wy, w * 0.92, h * 0.79, angle(run.d - 3.65) + (wPose?.wagon.yaw ?? 0), false, true);
-    if (!run.dead && !reduced.matches) {
+    if (!run.dead && !reduced.matches && graphics().particles) {
       const t = (decorativeTime * 2.3) % 1;
       circle(
         x + Math.sin(decorativeTime * 3) * 2,
@@ -899,9 +899,11 @@ export function createCanvasRenderer(canvas) {
     ground();
     track();
     train();
-    effects(dt);
-    crashEffects();
-    recordEffects();
+    if (graphics().particles) {
+      effects(dt);
+      crashEffects();
+      recordEffects();
+    } else particles = [];
     const vignette = ctx.createRadialGradient(
       W / 2,
       H * 0.5,
@@ -934,7 +936,7 @@ export function createCanvasRenderer(canvas) {
     draw: renderState,
     burst(x, z, count, type, time) {
       now = time;
-      addParticles(x, z, count, type);
+      if (graphics().particles) addParticles(x, z, count, type);
     },
     reset() {
       partCache.clear();
