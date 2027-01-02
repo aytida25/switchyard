@@ -169,63 +169,141 @@ def coach(paint,stripe,roof):
         b.box(s*.41,0,1.914,.028,4.15,.019,'darksteel',.004)
     return b
 
-def front_glass(b):
-    # Face slopes back towards the top; windows follow the actual cab geometry.
-    for s in (-1,1):
-        # Left and right panes are separately framed.
-        x0,x1=sorted([s*.04,s*.6])
-        b.quad([(x0,2.497,1.29),(x1,2.497,1.29),(x1*.88,2.145,1.704),(x0,2.145,1.704)],'gasket')
-        b.quad([(x0+.022,2.492,1.323),(x1-.022,2.492,1.323),((x1-.022)*.89,2.164,1.672),(x0+.022,2.164,1.672)],'glass')
-        b.rod((s*.43,2.43,1.38),(s*.21,2.24,1.59),.012,'gasket',6)
-    b.box(0,2.512,1.16,.98,.025,.12,'darksteel',.012)
-    for s in (-1,1):
-        b.box(s*.49,2.53,.98,.23,.04,.13,'gasket',.013)
-        b.box(s*.49,2.558,.98,.18,.026,.087,'headlight',.01)
+def round_roof(b,y0,y1,w,z,mat):
+    # A curved barrel roof rather than the electric's flat equipment deck.
+    rings=[]
+    for y,scale in [(y0,.92),(y0+.12,1),(y1-.12,1),(y1,.92)]:
+        a=w/2*scale
+        rings.append([(-a,y,z),(a,y,z)]+[(a*cos(pi*j/12),y,z+.20*sin(pi*j/12)*scale) for j in range(1,12)])
+    b.loft(rings,mat)
 
-def diesel(paint,stripe,roof,electric=False):
+def diesel(paint,stripe,roof):
+    """Heritage passenger diesel: raised cab, round nose, long engine bonnet."""
     b=Builder();chassis(b)
-    # Streamlined chamfered full-width hood, tapered forward cab.
-    b.hull([(-2.45,1.47,.62,1.73,.075),(-2.31,1.58,.62,1.79,.09),(1.82,1.58,.62,1.79,.095),(2.14,1.53,.62,1.72,.09),(2.47,1.39,.63,1.29,.075),(2.5,1.35,.70,1.24,.055)],paint)
-    b.hull([(-2.44,1.46,1.68,1.79,.044),(-2.30,1.58,1.68,1.90,.092),(1.83,1.58,1.68,1.90,.094),(2.12,1.47,1.67,1.75,.05)],roof)
+    # Broad running board and rounded nose. Nose sits well below the cab windows.
+    b.hull([(-2.47,1.35,.62,1.42,.10),(-2.30,1.57,.62,1.48,.11),
+            (1.56,1.57,.62,1.43,.11),(2.13,1.54,.64,1.34,.13),
+            (2.39,1.32,.67,1.25,.14),(2.49,.95,.72,1.13,.13)],paint)
+    # Separate long diesel engine compartment, tucked inside the sill.
+    b.hull([(-2.37,1.20,1.33,1.68,.09),(-2.22,1.36,1.33,1.77,.10),
+            (.48,1.36,1.33,1.77,.10),(.62,1.43,1.32,1.77,.08)],paint)
+    round_roof(b,-2.36,.62,1.39,1.73,roof)
+    # Full-height cab, set back from the bonnet: unmistakable stepped silhouette.
+    b.hull([(.50,1.40,1.34,1.89,.08),(.65,1.56,1.34,1.97,.08),
+            (1.73,1.56,1.32,1.97,.08),(1.87,1.49,1.31,1.94,.07),
+            (2.09,1.32,1.30,1.72,.06),(2.17,1.22,1.29,1.51,.06)],paint)
+    round_roof(b,.57,1.89,1.59,1.91,roof)
+    # High-mounted twin panes on the cab's sloping face.
     for s in (-1,1):
-        b.box(s*.793,-.24,1.15,.024,4.12,.32,stripe,.01)
-        b.box(s*.8,-.24,.957,.022,4.1,.025,'gold' if paint=='green' else 'silver',.005)
-        side_window(b,s,1.62,1.45,.56,.34,.804,'glass')
-        b.box(s*.803,1.0,1.20,.018,.39,1.03,'gasket',.012)
-        b.box(s*.814,1.0,1.20,.018,.355,.98,paint,.012)
-        side_window(b,s,1.0,1.46,.22,.27,.829,'glassdark')
-        b.box(s*.847,1.12,1.13,.018,.075,.03,'steel',.003)
-        for y in (-1.82,-1.15,-.48):
-            side_vent(b,s,y,1.09,.55,.42,.81,'darksteel')
-            b.box(s*.795,y,.77,.018,.56,.11,paint,.005)
-        for y in (-2.13,.49): b.box(s*.807,y,1.15,.013,.023,.78,'darksteel',.004)
-        # Integrated tapered matching cream/silver flank at nose.
-        b.quad([(s*.791,1.82,.99),(s*.714,2.47,.99),(s*.714,2.47,1.22),(s*.781,1.82,1.31)],stripe)
-    # Front livery panel; windshield group lies above it.
-    b.hull([(2.49,1.33,.83,1.21,.048),(2.515,1.31,.84,1.20,.046)],stripe)
-    front_glass(b)
-    b.box(0,2.10,1.769,.27,.09,.09,'gasket',.015)
-    b.box(0,2.146,1.767,.21,.03,.05,'headlight',.012)
-    for y in (-1.64,-.8,.1): roof_vent(b,y,.80,.44,1.90)
-    if electric:
-        # Compact pantograph, raised enough to read in a top-down camera
-        b.box(0,-1.43,1.99,.83,.63,.06,'roofdark',.012)
+        x0,x1=sorted([s*.048,s*.546])
+        b.quad([(x0,2.104,1.704),(x1,2.104,1.704),(x1,1.891,1.945),(x0,1.891,1.945)],'gasket')
+        b.quad([(x0+.026,2.088,1.748),(x1-.026,2.088,1.748),(x1-.026,1.934,1.923),(x0+.026,1.934,1.923)],'glass')
+        b.rod((s*.44,2.085,1.762),(s*.23,1.956,1.900),.010,'gasket',6)
+        side_window(b,s,1.28,1.71,.65,.38,.786,'glass')
+        # Cab access door and wide running-board step.
+        b.box(s*.783,.77,1.41,.024,.30,.93,'gasket',.013)
+        b.box(s*.799,.77,1.41,.018,.26,.88,paint,.008)
+        side_window(b,s,.77,1.70,.155,.26,.814,'glassdark')
+        b.box(s*.832,.84,1.45,.015,.045,.023,'steel',.003)
+        b.box(s*.806,.76,.65,.16,.44,.06,'darksteel',.008)
+        b.rod((s*.824,.57,.77),(s*.824,.57,1.37),.014,'steel',8)
+        # Cream horizontal belt and broad black radiator louvres.
+        b.box(s*.791,-.31,1.21,.014,3.96,.18,stripe,.004)
+        b.box(s*.796,-.31,1.06,.016,3.96,.025,'gold',.003)
+        b.quad([(s*.792,1.67,1.12),(s*.674,2.38,1.07),(s*.674,2.38,1.23),(s*.792,1.67,1.30)],stripe)
+        for y in (-1.95,-1.31,-.67,-.03):
+            side_vent(b,s,y,1.51,.49,.27,.694,'darksteel')
+            b.box(s*.785,y,.82,.015,.47,.14,'greenDark',.01)
+        # Fuel tank hanging between bogies, distinct from electrical equipment.
+        b.box(s*.43,0,.37,.32,1.34,.31,'darksteel',.07)
+        b.cylinder((s*.604,.48,.43),.070,.035,(1,0,0),'steel',12)
+        for y in (-.45,.43): b.box(s*.60,y,.36,.035,.065,.28,'frame',.009)
+    # Rounded front lamp cluster, cream nose band, and red marker lamps.
+    b.hull([(2.46,1.05,.92,1.11,.08),(2.492,.95,.92,1.10,.06)],stripe)
+    b.cylinder((0,2.502,1.075),.140,.042,(0,1,0),'gasket',20)
+    b.cylinder((0,2.530,1.075),.105,.030,(0,1,0),'headlight',20)
+    for s in (-1,1):
+        b.cylinder((s*.35,2.502,.938),.065,.032,(0,1,0),'gasket',14)
+        b.cylinder((s*.35,2.524,.938),.044,.021,(0,1,0),'headlight',14)
+    # Large circular diesel cooling fans recessed into the rear roof.
+    for y in (-1.78,-.99,-.20):
+        b.cylinder((0,y,1.948),.27,.07,(0,0,1),'frame',24)
+        b.cylinder((0,y,1.989),.226,.018,(0,0,1),'gasket',24)
+        for j in range(6):
+            a=pi*j/6
+            b.rod((.207*cos(a),y+.207*sin(a),2.005),(-.207*cos(a),y-.207*sin(a),2.005),.008,'steel',6)
+        b.cylinder((0,y,2.01),.045,.018,(0,0,1),'darksteel',12)
+    # Twin metallic exhaust stacks immediately behind cab.
+    for x in (-.30,.30):
+        b.cylinder((x,.36,1.96),.065,.19,(0,0,1),'darksteel',14)
+        b.cylinder((x,.36,2.058),.050,.015,(0,0,1),'gasket',14)
+    b.box(0,-2.43,1.14,.76,.14,.86,'gasket',.045)
+    return b
+
+def electric_engine():
+    """Modern bidirectional electric: long wedge cabs and HV roof equipment."""
+    b=Builder();chassis(b)
+    # Low side skirts and longer unbroken monocoque — no bonnet or external walkways.
+    b.hull([(-2.49,1.08,.63,1.24,.065),(-2.29,1.39,.62,1.44,.085),
+            (-1.81,1.57,.61,1.87,.075),(1.81,1.57,.61,1.87,.075),
+            (2.29,1.39,.62,1.44,.085),(2.49,1.08,.63,1.24,.065)],'blue')
+    b.hull([(-1.79,1.38,1.83,1.96,.045),(-1.61,1.51,1.84,2.00,.06),
+            (1.61,1.51,1.84,2.00,.06),(1.79,1.38,1.83,1.96,.045)],'roofdark')
+    for s in (-1,1):
+        b.box(s*.789,0,.89,.022,3.56,.31,'silver',.008)
+        b.box(s*.801,0,1.07,.016,3.55,.037,'white',.004)
+        b.box(s*.785,0,.65,.020,3.54,.074,'blueDark',.006)
+        # Wide clean equipment sections, with discreet intake grilles near center.
+        for y in (-.86,.86):
+            side_vent(b,s,y,1.49,.67,.29,.793,'darksteel')
+        b.box(s*.788,0,1.47,.014,.85,.47,'blueDark',.006)
+        b.box(s*.804,0,1.47,.014,.78,.40,'blue',.007)
+        for y in (-.395,.395):
+            b.box(s*.816,y,1.50,.014,.015,.32,'darksteel',.003)
+        # Two matching driving cabs, one at each end, with wrap-around corner glazing.
+        for e in (-1,1):
+            y=e*1.48
+            side_window(b,s,y,1.54,.47,.35,.797,'glassdark')
+            b.quad([(s*.789,e*1.72,1.38),(s*.698,e*2.23,1.23),(s*.698,e*2.23,1.42),(s*.789,e*1.72,1.72)],'gasket')
+            b.quad([(s*.802,e*1.77,1.41),(s*.715,e*2.16,1.29),(s*.715,e*2.16,1.42),(s*.802,e*1.77,1.68)],'glass')
+            b.box(s*.803,e*1.12,1.26,.018,.28,.95,'gasket',.009)
+            b.box(s*.815,e*1.12,1.26,.015,.245,.91,'blue',.008)
+            b.box(s*.83,e*1.12,1.44,.011,.16,.22,'glassdark',.008)
+            b.box(s*.838,e*1.18,1.17,.012,.047,.027,'steel',.004)
+            b.quad([(s*.788,e*1.80,.75),(s*.552,e*2.49,.78),(s*.552,e*2.49,1.015),(s*.788,e*1.80,1.08)],'silver')
+    for e in (-1,1):
+        # Continuous wide dark windscreen follows the wedge's sloping upper face.
+        # These positions sit just beyond the hull surface rather than inside it.
+        b.quad([(-.58,e*2.283,1.476),(.58,e*2.283,1.476),(.61,e*1.847,1.864),(-.61,e*1.847,1.864)],'gasket')
+        b.quad([(-.52,e*2.257,1.511),(.52,e*2.257,1.511),(.55,e*1.891,1.838),(-.55,e*1.891,1.838)],'glassdark')
+        b.quad([(-.53,e*1.939,1.799),(.53,e*1.939,1.799),(.54,e*1.905,1.830),(-.54,e*1.905,1.830)],'glasslight')
+        b.rod((0,e*2.258,1.52),(0,e*1.887,1.847),.014,'gasket',8)
+        # Low light bar and angular silver nose panel.
+        b.hull([(min(e*2.49,e*2.515),1.04,.79,1.02,.05),(max(e*2.49,e*2.515),1.04,.79,1.02,.05)],'silver')
+        for s in (-1,1):
+            b.box(s*.34,e*2.529,.984,.29,.024,.095,'gasket',.012)
+            b.box(s*.34,e*2.545,.984,.234,.016,.044,'headlight' if e>0 else 'redlight',.009)
+    # Two electrical collectors. One raised diamond, one lowered; roof busbar and insulators.
+    for y,raised in [(-1.04,True),(1.02,False)]:
+        b.box(0,y,2.036,1.02,.70,.075,'roofdark',.015)
+        for x in (-.36,.36):
+            for yy in (y-.23,y+.23):
+                b.cylinder((x,yy,2.10),.065,.11,(0,0,1),'freight',12)
+                b.cylinder((x,yy,2.147),.031,.045,(0,0,1),'steel',10)
+        bottom=2.16; mid=2.34 if raised else 2.19; top=2.53 if raised else 2.25
         for x in (-.26,.26):
-            b.cylinder((x,-1.46,2.055),.062,.12,(0,0,1),'freight',10)
-            b.rod((x,-1.69,2.10),(x,-1.29,2.32),.023,'steel')
-            b.rod((x,-1.29,2.32),(x,-1.68,2.46),.021,'steel')
-        b.rod((-.47,-1.68,2.46),(.47,-1.68,2.46),.027,'darksteel')
-        b.rod((-.47,-1.58,2.46),(.47,-1.58,2.46),.023,'steel')
-    else:
-        for y in (-1.6,-.36):
-            b.cylinder((.25,y,1.996),.16,.05,(0,0,1),'frame',16)
-            for j in range(5):
-                a=j*pi/5
-                b.rod((.25+.114*cos(a),y+.114*sin(a),2.025),(.25-.114*cos(a),y-.114*sin(a),2.025),.009,'steel',6)
-    # Only rear end has gangway.
-    b.box(0,-2.45,1.17,.85,.13,1.02,'gasket',.04)
-    for i in range(3):
-        b.box(0,-(2.52+i*.064),1.17,.77-i*.042,.044,.96-i*.045,'frame',.026)
+            for sign in (-1,1):
+                b.rod((x,y,bottom),(x,y+sign*.30,mid),.018,'steel',8)
+                b.rod((x,y+sign*.30,mid),(x,y,top),.018,'steel',8)
+        for yy in (y-.065,y+.065):
+            b.rod((-.52,yy,top),(.52,yy,top),.023,'darksteel',10)
+        b.rod((-.32,y,top),(.32,y,top),.020,'steel',8)
+    b.box(0,.0,2.07,.53,.70,.14,'roofdark',.019)
+    for x in (-.43,.43):
+        for y in (-.49,0,.49):
+            b.cylinder((x,y,2.09),.065,.13,(0,0,1),'freight',12)
+            for z in (2.06,2.10,2.14): b.cylinder((x,y,z),.079,.021,(0,0,1),'freight',12)
+        b.rod((x,-.59,2.17),(x,.59,2.17),.018,'gold',8)
     return b
 
 def freight_engine():
@@ -307,7 +385,7 @@ bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=Fal
 specs={
  'diesel-express':diesel('green','cream','roof'),
  'diesel-coach':coach('green','cream','roof'),
- 'electric-intercity':diesel('blue','silver','roof',True),
+ 'electric-intercity':electric_engine(),
  'electric-coach':coach('blue','silver','roof'),
  'heavy-freight':freight_engine(), 'freight-wagon':freight_car()
 }
