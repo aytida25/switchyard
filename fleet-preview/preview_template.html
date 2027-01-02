@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"><title>Switchyard | Rolling Stock Preview</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#101619;color:#e9efec;font:15px/1.35 system-ui,-apple-system,sans-serif}body{display:flex;justify-content:center}
+#app{width:100%;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#141b1d;position:relative;overflow:hidden}
+header{padding:calc(12px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#171f23;border-bottom:1px solid #ffffff13;z-index:2}
+.brand{font-weight:800;letter-spacing:.16em;font-size:15px;color:#e9eee8}.tag{font-size:10px;letter-spacing:.10em;color:#8fa29e;text-transform:uppercase;display:block;margin-top:3px}
+button{appearance:none;color:inherit;border:1px solid #ffffff20;border-radius:11px;background:#ffffff0c;min-height:42px;font-size:13px;font-weight:650;cursor:pointer;touch-action:manipulation;padding:7px 12px;text-align:center}
+button:active{background:#ffffff24}button[aria-pressed="true"]{background:#b4c9b6;color:#15231c;border-color:#b4c9b6}button:focus-visible{outline:2px solid #d7d5ab;outline-offset:2px}
+#mode{display:flex;gap:5px}#mode button{min-height:34px;padding:6px 11px}
+#stage{position:relative;min-height:0;background:#a9c8d2;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none}
+.overlay{position:absolute;pointer-events:none;left:14px;right:14px;top:13px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#heading{background:#121a1dbe;box-shadow:0 3px 16px #142b2b33;color:#fff;border:1px solid #ffffff30;border-radius:12px;padding:10px 14px;backdrop-filter:blur(8px);max-width:70%}
+#heading h1{font-size:19px;line-height:1.15;margin:0 0 4px;letter-spacing:-.03em}#heading p{margin:0;font-size:11px;color:#d5dfd9}
+#meter{display:none;background:#11201fba;padding:8px 12px;border-radius:10px;font-size:12px;white-space:nowrap;color:#d4e6d7}
+#status{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);padding:7px 12px;border-radius:18px;background:#132020b9;color:#e4efe6;font-size:11px;white-space:nowrap;pointer-events:none}
+footer{padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#171f23;border-top:1px solid #ffffff13;display:flex;flex-direction:column;gap:9px;z-index:2}
+.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.choice{padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;line-height:1.15;font-size:12px;min-height:54px}
+.dot{display:block;width:24px;height:7px;border-radius:3px;border:1px solid #ffffff45;background:var(--color)}.choice[aria-pressed=true]{background:#232f2c;color:#ecf5eb;border-color:#92ac95;box-shadow:inset 0 0 0 1px #92ac95}
+.tools{display:flex;gap:7px;align-items:center;justify-content:space-between}.tools button{flex:1}.drive,.garage{display:contents}.hidden{display:none!important}
+#footnote{font-size:10px;color:#9aa9a3;text-align:center;margin:0}
+#error{display:none;position:absolute;inset:0;align-items:center;justify-content:center;background:#1c282e;padding:30px;text-align:center;color:#e1e9e7}
+@media(min-width:850px){footer{padding:13px 24px;flex-direction:row;align-items:center;gap:20px}.choices{flex:1.3}.tools{flex:1}#footnote{max-width:160px;text-align:left}#heading h1{font-size:22px}header{padding-left:24px;padding-right:24px}}
+@media(max-height:460px){header{padding:5px 10px}footer{padding:6px 10px;gap:4px}.choice{min-height:40px;font-size:11px}.tools button{min-height:33px}#footnote{display:none}}
+</style></head>
+<body><main id="app">
+<header><div><span class="brand">SWITCHYARD</span><span class="tag">Rolling stock review</span></div><div id="mode"><button id="garage" aria-pressed="true">Garage</button><button id="drive" aria-pressed="false">Test drive</button></div></header>
+<div id="stage"><canvas id="canvas" aria-label="Interactive three-dimensional railway model"></canvas><div class="overlay"><div id="heading"><h1 id="trainName">Diesel Express</h1><p id="trainDesc">Green and cream · 4 passenger coaches</p></div><div id="meter">0.00 km</div></div><div id="status">Drag to rotate · Pinch or zoom</div><div id="error">This preview requires WebGL 2. Try opening this HTML file in Chrome or Samsung Internet.</div></div>
+<footer><div class="choices" aria-label="Train model selection"><button class="choice" data-train="0" aria-pressed="true"><span class="dot" style="--color:#527c5d"></span>A · Diesel Express</button><button class="choice" data-train="1" aria-pressed="false"><span class="dot" style="--color:#5e87b1"></span>B · Electric Intercity</button><button class="choice" data-train="2" aria-pressed="false"><span class="dot" style="--color:#b66554"></span>C · Heavy Freight</button></div>
+<div class="tools"><div class="garage"><button id="focus" aria-pressed="false">Close-up</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="reset">Reset view</button></div><div class="drive hidden"><button id="left" aria-pressed="true">← Left</button><button id="right" aria-pressed="false">Right →</button><button id="cam" aria-pressed="true">TOP</button><button id="pause" aria-pressed="false">Pause</button><button id="restart">Restart</button></div></div>
+<p id="footnote">Original 3D meshes · Local preview · No leaderboard or purchases</p></footer>
+</main>
+<script>
+'use strict';
+const GLB_BASE64=__GLB_DATA__;
+const sim=(()=>{__SIMULATION__;return {LENGTH,START,section,sectionForRun,railX,railY,trainX,trainY,createRun,choose,step,opponent,incomingPose,crossing,timedBranch,distanceMeters,stageAt}})();
+const planCamera=(()=>{const {LENGTH,sectionForRun,trainX,trainY}=sim;__CAMERA__;return cameraPlan})();
+const canvas=document.getElementById('canvas'), $=id=>document.getElementById(id);
+const gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
+if(!gl){$('error').style.display='flex';throw new Error('WebGL2 unavailable')}
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), rad=x=>x*Math.PI/180;
+const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,k)=>a.map(v=>v*k),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/Math.max(1e-9,Math.hypot(...a)));
+function matrixProduct(a,b){const o=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++)for(let k=0;k<4;k++)o[j*4+i]+=a[k*4+i]*b[j*4+k];return o}
+function perspective(fov,aspect,near,far){let f=1/Math.tan(fov/2),d=1/(near-far);return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)*d,-1,0,0,2*far*near*d,0])}
+function view(eye,target){const z=norm(sub(eye,target)),x=norm(cross([0,1,0],z)),y=cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1])}
+function pose(x,y,z,yaw=0,pitch=0,sx=1,sy=1,sz=1){let c=Math.cos(yaw),s=Math.sin(yaw),p=Math.cos(pitch),q=Math.sin(pitch);return new Float32Array([c*sx,0,-s*sx,0,s*q*sy,p*sy,c*q*sy,0,s*p*sz,-q*sz,c*p*sz,0,x,y,z,1])}
+function fromHex(h){let v=h.replace('#','');return [0,2,4].map(i=>{let s=parseInt(v.slice(i,i+2),16)/255;return s<=.04045?s/12.92:Math.pow((s+.055)/1.055,2.4)})}
+function compile(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+const vert=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPosition;layout(location=1) in vec3 aNormal;layout(location=2) in vec3 aColor;
+uniform mat4 uVP,uModel;uniform vec3 uColor;uniform bool uVertexColor;
+out vec3 vPosition,vNormal,vColor;
+void main(){vec4 p=uModel*vec4(aPosition,1.);vPosition=p.xyz;vNormal=normalize(mat3(uModel)*aNormal);vColor=uVertexColor?aColor:uColor;gl_Position=uVP*p;}`;
+const frag=`#version 300 es
+precision highp float;in vec3 vPosition,vNormal,vColor;out vec4 o;
+uniform vec3 uEye,uSun,uSky,uFog,uEmission;uniform float uMetal,uRough,uFogAmount;
+void main(){
+ vec3 n=normalize(vNormal),v=normalize(uEye-vPosition),l=normalize(vec3(-.52,.83,-.3)),h=normalize(l+v);
+ float ndl=max(dot(n,l),0.);float hemi=.42+.30*n.y;vec3 diffuse=vColor*(uSky*hemi+uSun*ndl*.82);
+ float spec=pow(max(dot(n,h),0.),mix(100.,9.,uRough))*mix(.15,.7,uMetal);
+ float rim=pow(1.-max(dot(n,v),0.),3.)*.07;vec3 c=diffuse+spec*mix(vec3(.75),vColor,uMetal)+uSky*rim+uEmission;
+ c=clamp(c,0.,1.);c=pow(c,vec3(1./2.2));float fog=smoothstep(42.,102.,length(uEye-vPosition))*uFogAmount;
+ o=vec4(mix(c,uFog,fog),1.);
+}`;
+const program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,vert));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
+const uniforms=Object.fromEntries(['uVP','uModel','uColor','uVertexColor','uEye','uSun','uSky','uFog','uEmission','uMetal','uRough','uFogAmount'].map(n=>[n,gl.getUniformLocation(program,n)]));
+gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+function bufferAttr(loc,arr,count){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,count,gl.FLOAT,false,0,0);return b}
+function upload({positions,normals,colors,indices,material={}}){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const buffers=[bufferAttr(0,positions,3),bufferAttr(1,normals,3)];if(colors)buffers.push(bufferAttr(2,colors,3));else{gl.disableVertexAttribArray(2);gl.vertexAttrib3f(2,1,1,1)}
+let type=null;if(indices){const b=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);buffers.push(b);type=indices instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT}
+gl.bindVertexArray(null);return {vao,buffers,type,count:indices?indices.length:positions.length/3,vertexColor:!!colors,material}}
+function drop(mesh){for(const b of mesh.buffers)gl.deleteBuffer(b);gl.deleteVertexArray(mesh.vao)}
+function decodeGLB(b64){
+ const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));let dv=new DataView(bytes.buffer),len=dv.getUint32(12,true),doc=JSON.parse(new TextDecoder().decode(bytes.subarray(20,20+len))),bin=28+len;
+ function acc(i){const a=doc.accessors[i],b=doc.bufferViews[a.bufferView],count={VEC3:3,SCALAR:1,VEC2:2,VEC4:4}[a.type],typ={5126:Float32Array,5123:Uint16Array,5125:Uint32Array,5121:Uint8Array}[a.componentType],start=bin+(b.byteOffset||0)+(a.byteOffset||0);if(!typ)throw Error('Unsupported accessor');if(!b.byteStride||b.byteStride===typ.BYTES_PER_ELEMENT*count)return new typ(bytes.buffer,start,a.count*count);const out=new typ(a.count*count);for(let j=0;j<a.count;j++)out.set(new typ(bytes.buffer,start+j*b.byteStride,count),j*count);return out}
+ return doc.meshes.flatMap(m=>m.primitives.map(p=>{const mat=doc.materials[p.material]||{},pbr=mat.pbrMetallicRoughness||{};return upload({positions:acc(p.attributes.POSITION),normals:acc(p.attributes.NORMAL),indices:acc(p.indices),material:{color:(pbr.baseColorFactor||[1,1,1]).slice(0,3),rough:pbr.roughnessFactor??.6,metal:pbr.metallicFactor??0,emission:(mat.emissiveFactor||[0,0,0]).map(n=>n*.45)}})}))
+}
+const names=[['diesel-express','diesel-coach','Diesel Express','Green and cream · 4 passenger coaches'],['electric-intercity','electric-coach','Electric Intercity','Blue and silver · 4 passenger coaches'],['heavy-freight','freight-wagon','Heavy Freight','Maroon diesel · 4 freight wagons']];
+const models={};function model(name){return models[name]??(models[name]=decodeGLB(GLB_BASE64[name]))}
+function draw(mesh,m){const a=mesh.material;gl.uniformMatrix4fv(uniforms.uModel,false,m);gl.uniform3fv(uniforms.uColor,a.color||[1,1,1]);gl.uniform1i(uniforms.uVertexColor,mesh.vertexColor?1:0);gl.uniform1f(uniforms.uMetal,a.metal??0);gl.uniform1f(uniforms.uRough,a.rough??.75);gl.uniform3fv(uniforms.uEmission,a.emission||[0,0,0]);gl.bindVertexArray(mesh.vao);mesh.type?gl.drawElements(gl.TRIANGLES,mesh.count,mesh.type,0):gl.drawArrays(gl.TRIANGLES,0,mesh.count)}
+function drawAsset(name,m){for(const mesh of model(name))draw(mesh,m)}
+class Batch {
+ constructor(){this.p=[];this.n=[];this.c=[]}
+ tri(a,b,c0,color){const n=norm(cross(sub(b,a),sub(c0,a)));this.p.push(...a,...b,...c0);for(let i=0;i<3;i++){this.n.push(...n);this.c.push(...color)}}
+ quad(a,b,c,d,color){this.tri(a,b,c,color);this.tri(a,c,d,color)}
+ box(x,y,z,w,h,l,yaw,color){const c=Math.cos(yaw),s=Math.sin(yaw),pt=(i,j,k)=>[x+c*i+s*k,y+j,z-s*i+c*k];let a=pt(-w/2,-h/2,-l/2),b=pt(w/2,-h/2,-l/2),c0=pt(w/2,-h/2,l/2),d=pt(-w/2,-h/2,l/2),e=pt(-w/2,h/2,-l/2),f=pt(w/2,h/2,-l/2),g=pt(w/2,h/2,l/2),h0=pt(-w/2,h/2,l/2);this.quad(e,h0,g,f,color);this.quad(a,e,f,b,color);this.quad(d,c0,g,h0,color);this.quad(a,d,h0,e,color);this.quad(b,f,g,c0,color);this.quad(a,b,c0,d,color)}
+ ribbon(points,w,h,color){for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],s=norm(cross(sub(b,a),[0,1,0])),d=mul(s,w/2),aa=add(a,d),ab=sub(a,d),ba=add(b,d),bb=sub(b,d);let top=v=>add(v,[0,h,0]);this.quad(top(aa),top(ba),top(bb),top(ab),color);this.quad(aa,ba,top(ba),top(aa),color);this.quad(bb,ab,top(ab),top(bb),color)}}
+ mesh(){return upload({positions:new Float32Array(this.p),normals:new Float32Array(this.n),colors:new Float32Array(this.c)})}
+}
+const C=Object.fromEntries(Object.entries({ground:'#6f9462',grass:'#83aa73',ballast:'#88887a',sleep:'#85684d',rail:'#b2bdbb',railDark:'#4f5b5d',tree:'#3c6952',trunk:'#775947',yellow:'#e1d29d',shadow:'#344b38',signal:'#3f5950'}).map(([k,v])=>[k,fromHex(v)]));
+function straightStudio(){const b=new Batch(); b.box(0,-.35,8,110,.64,150,0,C.ground); b.box(0,.016,8,2.7,.08,70,0,C.ballast);for(let z=-24;z<40;z+=.72)b.box(0,.11,z,1.92,.14,.23,0,C.sleep);for(let x of [-.68,.68]){b.box(x,.20,8,.18,.15,70,0,C.railDark);b.box(x,.275,8,.12,.065,70,0,C.rail)}; for(let z=-20;z<36;z+=4){for(const s of [-1,1])b.box(s*(3+(z%3)*.5),.02,z,1.2,.03,.5,0,C.grass)}return b.mesh()}
+const studio=straightStudio();
+const coupler=(()=>{const n=new Batch();n.box(0,0,0,1,1,1,0,fromHex('#4c5659'));return n.mesh()})();
+const shadow=(()=>{const b=new Batch();b.box(0,0,0,1,1,1,0,C.shadow);return b.mesh()})();
+const chunks=new Map();
+function pathPoints(p,side,from,to,offset=0){let a=[],n=Math.max(2,Math.ceil((to-from)*2));for(let i=0;i<=n;i++){let d=from+(to-from)*i/n,x=sim.railX(d,side,p),y=sim.railY(d,side,p),dx=(sim.railX(d+.03,side,p)-sim.railX(d-.03,side,p))/.06;let f=Math.hypot(1,dx);a.push([x+offset/f,y,-d+offset*dx/f])}return a}
+const palettes=[['#709b63','#91b56e','#a8cddd','#b7d0c6','#ffe4b0','#d0edff'],['#ad9981','#bda789','#e2baa0','#d1b7a2','#ffc17f','#c8d9f7'],['#cedbdc','#e5e9ea','#b9dcef','#d1e4ed','#fff3df','#d8eaff'],['#46536b','#526179','#273657','#4f6384','#b2c6ff','#a2c5f2']];
+function makeChunk(i,run){const b=new Batch(),p=sim.sectionForRun(run,i),pal=palettes[p?.stage.theme||0];b.box(0,-.49,-13,80,.94,26.02,0,fromHex(pal[0]));
+const paths=p?[[0,0,p.fork],[-1,p.fork,24.6],[1,p.fork,24.6],[0,24.6,26]]:[[0,0,26]];
+for(const [side,f,t] of paths){const center=pathPoints(p,side,f,t);b.ribbon(center,2.52,.055,C.ballast);for(const off of [-.68,.68]){const a=pathPoints(p,side,f,t,off).map(q=>add(q,[0,.12,0]));b.ribbon(a,.16,.13,C.railDark);b.ribbon(a.map(q=>add(q,[0,.121,0])),.112,.045,C.rail)}
+for(let d=f+.35;d<t;d+=.72){const x=sim.railX(d,side,p),y=sim.railY(d,side,p),a=-Math.atan2(sim.railX(d+.04,side,p)-sim.railX(d-.04,side,p),.08);b.box(x,y+.11,-d,1.92,.13,.23,a,C.sleep)}}
+for(let j=0;j<8;j++){let z=-1.7-j*3.25,s=j%2?1:-1,x=s*(13+(Math.sin(i*2+j*4)*.5+.5)*11);const color=fromHex(pal[1]);b.box(s*(8.9+(j%3)*1.2),.013,z,2.6,.025,1+((i+j)%3)*.4,.3,color);if(p?.stage.theme===1||p?.stage.theme===3){b.box(x,1.2,z,3,2.4,2.4,0,fromHex('#777c79'));b.box(x,2.48,z,3.2,.18,2.55,0,fromHex('#5a6667'))}else{b.box(x,.75,z,.24,1.5,.24,0,C.trunk);b.box(x,1.76,z,1.5,1.6,1.5,.4,C.tree);b.box(x,2.65,z,1.1,.82,1.1,.7,C.tree)}}return b.mesh()}
+const spacing=5.32,offsets=[0,spacing,2*spacing,3*spacing,4*spacing];let selected=0,mode='garage',close=false,following=true,paused=false,run=sim.createRun(714,{invincible:true}),yaw=rad(40),elevation=rad(38),zoom=1,cameraEye=null,cameraLook=null,lastTime=0,frame=0;
+function aspect(){return canvas.width/canvas.height}
+function resize(){const rect=canvas.getBoundingClientRect(),dpi=Math.min(window.devicePixelRatio||1,1.6);const w=Math.max(1,Math.round(rect.width*dpi)),h=Math.max(1,Math.round(rect.height*dpi));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}}
+function camera(){const a=aspect();
+ if(mode==='garage'){const target=close?[0,.9,1.0]:[0,.85,10.55],dist=(close?(a<.9?10.0:7.7):(a<.9?30.2:27.6))*zoom;const ang=a<.9?yaw*.72:yaw;return {eye:add(target,[dist*Math.sin(ang)*Math.cos(elevation),dist*Math.sin(elevation),-dist*Math.cos(ang)*Math.cos(elevation)]),look:target,fov:close?rad(42):rad(47)}}
+ const plan=planCamera(run,a,following?'overhead':'dynamic');return {eye:[plan.x,plan.y+(following?2.8:3.2),plan.z+(following?2.5:3.5)],look:[plan.lookX,plan.lookY,plan.lookZ+(following?3.5:1.8)],fov:rad(plan.fov)}
+}
+function light(){const [ground,grass,sky,fog,sun,ambient]=palettes[mode==='drive'?sim.stageAt(Math.floor(run.d/sim.LENGTH)).theme:0];const sunRGB=fromHex(sun),skyRGB=fromHex(ambient),fogRGB=fromHex(sky).map(x=>Math.pow(x,1/2.2));gl.clearColor(...fogRGB,1);gl.uniform3fv(uniforms.uSun,sunRGB.map(x=>x*1.05));gl.uniform3fv(uniforms.uSky,skyRGB.map(x=>x*1.30));gl.uniform3fv(uniforms.uFog,fogRGB);gl.uniform1f(uniforms.uFogAmount,mode==='drive'?1:0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)}
+function carPose(d){const front=[sim.trainX(run,d+1.57),sim.trainY(run,d+1.57),run.d-d-1.57],rear=[sim.trainX(run,d-1.57),sim.trainY(run,d-1.57),run.d-d+1.57],dir=sub(front,rear),center=mul(add(front,rear),.5);return {x:center[0],y:center[1]+.301,z:center[2],angle:Math.atan2(-dir[0],-dir[2]),pitch:Math.atan2(dir[1],Math.hypot(dir[0],dir[2]))}}
+function matCar(c){return pose(c.x,c.y,c.z,c.angle,c.pitch)}
+function pointOn(c,z){return [c.x+Math.sin(c.angle)*Math.cos(c.pitch)*z,c.y+.46-Math.sin(c.pitch)*z,c.z+Math.cos(c.angle)*Math.cos(c.pitch)*z]}
+function coupling(a,b){let p=pointOn(a,2.56),q=pointOn(b,-2.56),d=sub(q,p),mid=mul(add(p,q),.5),y=Math.atan2(d[0],d[2]),pitch=-Math.atan2(d[1],Math.hypot(d[0],d[2]));draw(coupler,pose(...mid,y,pitch,.16,.12,Math.max(.04,Math.hypot(...d))))}
+function drawConsist(){const poses=offsets.map(o=>mode==='garage'?{x:0,y:.301,z:o,angle:0,pitch:0}:carPose(run.d-o));for(let j=0;j<poses.length;j++){let c=poses[j];draw(shadow,pose(c.x,c.y-.278,c.z,c.angle,c.pitch,1.59,.017,4.95));drawAsset(names[selected][j?1:0],matCar(c));if(j)coupling(poses[j-1],c)}}
+function drawTraffic(){let base=Math.floor(run.d/sim.LENGTH);for(let i=Math.max(0,base-1);i<=base+3;i++){const p=sim.sectionForRun(run,i),t=sim.opponent(run,p);if(t&&!run.ghostWrecks[i]){for(let j=0;j<=Math.min(1,t.cars);j++){let d=t.d+j*5.32;if(Math.abs(d-run.d)>80)continue;const a=sim.incomingPose(run,p,d-.1),b=sim.incomingPose(run,p,d+.1),pos=sim.incomingPose(run,p,d);const id=(i+1)%3;drawAsset(names[id][j?1:0],pose(pos.x,pos.y+.301,run.d-d,Math.PI-Math.atan2(b.x-a.x,.2),-Math.atan2(b.y-a.y,.2)))}}
+for(let side of [-1,1]){let gate=sim.timedBranch(p,side);if(gate){const c=sim.crossing(gate,run.time),x=sim.railX(gate.check,side,gate)+c.position,z=run.d-i*sim.LENGTH-gate.check;drawAsset('heavy-freight',pose(x,.301,z,Math.PI/2,0,.7,.7,.7))}}
+}}
+function render(now){resize();const dt=Math.min(.05,Math.max(0,(now-lastTime)/1000));lastTime=now;if(mode==='drive'&&!paused){sim.step(run,dt);run.events.length=0;if(frame%6===0){$('meter').textContent=(sim.distanceMeters(run)/1000).toFixed(2)+' km';$('left').setAttribute('aria-pressed',String(run.selection===-1));$('right').setAttribute('aria-pressed',String(run.selection===1))}}
+const c=camera();if(!cameraEye||mode==='garage'){cameraEye=c.eye;cameraLook=c.look}else{const t=1-Math.exp(-Math.min(dt,.05)*5);cameraEye=cameraEye.map((x,i)=>x+(c.eye[i]-x)*t);cameraLook=cameraLook.map((x,i)=>x+(c.look[i]-x)*t)}
+light();gl.uniform3fv(uniforms.uEye,cameraEye);gl.uniformMatrix4fv(uniforms.uVP,false,matrixProduct(perspective(c.fov,aspect(),.12,180),view(cameraEye,cameraLook)));
+if(mode==='garage')draw(studio,pose(0,0,0));else{const base=Math.floor(run.d/sim.LENGTH);for(let i=base-2;i<=base+4;i++){if(!chunks.has(i))chunks.set(i,makeChunk(i,run));draw(chunks.get(i),pose(0,0,run.d-i*sim.LENGTH))}for(const [i,b] of chunks)if(i<base-2||i>base+4){drop(b);chunks.delete(i)}drawTraffic()}
+drawConsist();gl.bindVertexArray(null);frame++;if(frame%10===1){canvas.dataset.renderedFrames=String(frame);canvas.dataset.model=names[selected][0]}requestAnimationFrame(render)}
+function resetView(){yaw=rad(40);elevation=rad(38);zoom=1;cameraEye=null}
+function select(id){selected=id;for(const btn of document.querySelectorAll('.choice'))btn.setAttribute('aria-pressed',String(+btn.dataset.train===id));$('trainName').textContent=names[id][2];$('trainDesc').textContent=names[id][3]}
+for(const btn of document.querySelectorAll('.choice'))btn.onclick=()=>select(+btn.dataset.train);
+function setMode(m){mode=m;cameraEye=null;for(const name of ['garage','drive']){$(name).setAttribute('aria-pressed',String(name===m));document.querySelector('.'+name).classList.toggle('hidden',name!==m)}$('meter').style.display=m==='drive'?'block':'none';$('status').textContent=m==='drive'?'Visual test · No collisions, rankings or points':'Drag to rotate · Pinch or zoom';if(m==='drive'){paused=false;$('pause').textContent='Pause';$('pause').setAttribute('aria-pressed','false')}}
+$('garage').onclick=()=>setMode('garage');$('drive').onclick=()=>setMode('drive');$('focus').onclick=()=>{close=!close;$('focus').setAttribute('aria-pressed',String(close));$('focus').textContent=close?'Full train':'Close-up';zoom=1;cameraEye=null};$('reset').onclick=resetView;$('minus').onclick=()=>zoom=clamp(zoom*1.15,.52,1.9);$('plus').onclick=()=>zoom=clamp(zoom/1.15,.52,1.9);
+function chooseSide(side){if(run.selection!==side)sim.choose(run);$('left').setAttribute('aria-pressed',String(side===-1));$('right').setAttribute('aria-pressed',String(side===1))}
+$('left').onclick=()=>chooseSide(-1);$('right').onclick=()=>chooseSide(1);$('cam').onclick=()=>{following=!following;$('cam').setAttribute('aria-pressed',String(following));$('cam').textContent=following?'TOP':'DYN';cameraEye=null};
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume':'Pause';$('pause').setAttribute('aria-pressed',String(paused))};$('restart').onclick=()=>{run=sim.createRun(714,{invincible:true});cameraEye=null;paused=false;$('pause').textContent='Pause';$('pause').setAttribute('aria-pressed','false')};
+const pointers=new Map();let previousDistance=0;
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);if(pointers.size===2)previousDistance=Math.hypot(...sub(...pointers.values()))});
+canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId)||mode!=='garage')return;const old=pointers.get(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);if(pointers.size===1){yaw+=rad((e.clientX-old[0])*.45);elevation=clamp(elevation-rad((e.clientY-old[1])*.45),rad(12),rad(80))}else if(pointers.size===2){const d=Math.hypot(...sub(...pointers.values()));zoom=clamp(zoom*previousDistance/Math.max(1,d),.52,1.9);previousDistance=d}});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,e=>pointers.delete(e.pointerId));
+canvas.addEventListener('wheel',e=>{if(mode==='garage'){e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.001),.52,1.9)}},{passive:false});
+window.addEventListener('keydown',e=>{if(mode!=='drive')return;if(e.code==='ArrowLeft')chooseSide(-1);else if(e.code==='ArrowRight')chooseSide(1);else if(e.code==='Space'){e.preventDefault();chooseSide(-run.selection)}});
+select(0);setMode('garage');requestAnimationFrame(render);
+</script></body></html>

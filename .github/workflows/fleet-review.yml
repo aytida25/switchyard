@@ -1,0 +1,34 @@
+name: Verify rolling stock review
+on:
+  push:
+    branches: [preview/rolling-stock-review]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: python3 fleet-preview/package_preview.py
+      - name: Verify actual model preview in Chromium
+        run: |
+          mkdir -p fleet-preview/renders
+          if command -v google-chrome >/dev/null; then
+            SWITCHYARD_BROWSER=chrome node fleet-preview/test_preview.cjs
+          else
+            npx playwright install --with-deps chromium
+            node fleet-preview/test_preview.cjs
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rolling-stock-review
+          path: |
+            fleet-preview/Switchyard_3D_Fleet_Preview.html
+            fleet-preview/renders/
