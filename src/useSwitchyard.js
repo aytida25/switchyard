@@ -5,7 +5,7 @@ import { readGraphics, saveGraphics } from './graphicsSettings.mjs';
 function getCamera() {
   try {
     const v = localStorage.getItem('switchyard-rail-camera');
-    return ['steady', 'dynamic', 'cinematic'].includes(v) ? v : 'dynamic';
+    return ['steady', 'dynamic', 'cinematic', 'overhead'].includes(v) ? v : 'dynamic';
   } catch {
     return 'dynamic';
   }
@@ -43,7 +43,7 @@ export function useSwitchyard(controllerOptions = {}) {
     };
   }, []);
   function toggleCamera() {
-    const modes = ['dynamic', 'cinematic', 'steady'],
+    const modes = ['dynamic', 'cinematic', 'steady', 'overhead'],
       next = modes[(modes.indexOf(cameraRef.current) + 1) % modes.length];
     cameraRef.current = next;
     setCinematic(next);

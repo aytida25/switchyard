@@ -14,6 +14,8 @@ import { crashPose, crashParticles, particlePose, ghostWreckPose } from './crash
 import { recordParticles } from './record.mjs';
 import { CROSSING_ARCS, crossingForecast } from './crossingForecast.mjs';
 import { trainFor } from './shop.mjs';
+import { districtTransition, mixPalette } from './environment.mjs';
+import { CONSIST_OFFSETS } from './consist.mjs';
 
 /** 2D renderer. A future Three.js renderer can implement this same interface. */
 export function createCanvasRenderer(canvas, { graphics = () => ({ particles: true }) } = {}) {
@@ -169,7 +171,8 @@ export function createCanvasRenderer(canvas, { graphics = () => ({ particles: tr
   };
   function themeAt(z) {
     if (run.invincible) return ghostTheme;
-    return themes[stageAt(Math.floor(z / LENGTH)).theme];
+    const { from, to, mix } = districtTransition(z);
+    return mixPalette(themes[from], themes[to], mix);
   }
   function landscapeObject(px, py, q, s, theme, ix, z) {
     const rad = (10 + wind(ix, z, 4) * 13) * s;
@@ -814,7 +817,7 @@ export function createCanvasRenderer(canvas, { graphics = () => ({ particles: tr
     }
     const w = Math.max(12, sx * 1.5),
       h = Math.max(20, sy * 3.3);
-    let [wx, wy] = pt(trainX(run, run.d - 3.65), run.d - 3.65),
+    let [wx, wy] = pt(trainX(run, run.d - CONSIST_OFFSETS[1]), run.d - CONSIST_OFFSETS[1]),
       [x, y] = pt(trainX(run), run.d);
     const wPose =
       run.crash && run.dead
@@ -826,8 +829,25 @@ export function createCanvasRenderer(canvas, { graphics = () => ({ particles: tr
       x += wPose.engine.x * sx;
       y += wPose.engine.z * sy;
     }
+    // The additional cars only change the visual consist, not ranked hitboxes.
+    let previous = [wx, wy];
+    for (const offset of CONSIST_OFFSETS.slice(2)) {
+      const z = run.d - offset;
+      const [cx, cy] = pt(trainX(run, z), z);
+      line(previous[0], previous[1], cx, cy, '#283d2c', Math.max(2, sx * 0.15));
+      engine(cx, cy, w * 0.92, h * 0.79, angle(z), false, true);
+      previous = [cx, cy];
+    }
     line(x, y, wx, wy, '#283d2c', Math.max(2, sx * 0.15));
-    engine(wx, wy, w * 0.92, h * 0.79, angle(run.d - 3.65) + (wPose?.wagon.yaw ?? 0), false, true);
+    engine(
+      wx,
+      wy,
+      w * 0.92,
+      h * 0.79,
+      angle(run.d - CONSIST_OFFSETS[1]) + (wPose?.wagon.yaw ?? 0),
+      false,
+      true,
+    );
     if (!run.dead && !reduced.matches && graphics().particles) {
       const t = (decorativeTime * 2.3) % 1;
       circle(

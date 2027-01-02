@@ -45,3 +45,14 @@ test('portrait framing and camera returns before the next decision', () => {
   run.d = LENGTH + section(1, 1).fork - 2;
   assert.equal(cameraPlan(run, 0.45).scenic, 0);
 });
+
+test('overhead camera is closer to the train and pulls up for speed and junctions', () => {
+  const run = createRun(1);
+  const steady = cameraPlan(run, 0.5, 'steady');
+  const overhead = cameraPlan(run, 0.5, 'overhead');
+  assert(overhead.z < steady.z && overhead.y > overhead.z);
+  assert(overhead.overview && overhead.scenic === 0);
+  run.speed = 25;
+  const fast = cameraPlan(run, 0.5, 'overhead');
+  assert(fast.y > overhead.y && fast.lookZ < overhead.lookZ);
+});

@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { LENGTH } from './simulation.mjs';
-import { DISTRICTS, GHOST_DISTRICT } from './scenery.mjs';
+import { districtPalette, DISTRICTS, GHOST_DISTRICT } from './scenery.mjs';
 import { setTrainClearcoat } from './trainModels.mjs';
 
 function surfaceMap(roughness) {
@@ -176,7 +176,8 @@ export function createGraphicsEffects(renderer, scene, camera) {
   let postKey = '',
     width = 1,
     height = 1;
-  let skyTexture, skyTarget, skyKey;
+  const skies = new Map();
+  let skyDome;
   const background = new THREE.Color();
   const skyColor = new THREE.Color();
   let heightMap, roughMap, terrainGeometry, reflector, fog;
@@ -231,30 +232,84 @@ export function createGraphicsEffects(renderer, scene, camera) {
   function clearSky() {
     scene.background = background;
     scene.environment = null;
-    skyTexture?.dispose();
-    skyTarget?.dispose();
-    skyTexture = skyTarget = skyKey = null;
+    if (skyDome) {
+      scene.remove(skyDome);
+      skyDome.geometry.dispose();
+      skyDome.material.dispose();
+      skyDome = null;
+    }
+    for (const { texture, target } of skies.values()) {
+      texture.dispose();
+      target.dispose();
+    }
+    skies.clear();
   }
 
-  function updateSky(settings, palette) {
-    if (!settings.hdri) {
-      if (skyTexture) clearSky();
-      scene.background = background;
-      return;
-    }
-    if (skyKey === palette.sky) return;
-    clearSky();
-    skyTexture = hdrSky(palette);
+  function getSky(palette) {
+    if (skies.has(palette.sky)) return skies.get(palette.sky);
+    const texture = hdrSky(palette);
     const pmrem = new THREE.PMREMGenerator(renderer);
+    let target;
     try {
-      skyTarget = pmrem.fromEquirectangular(skyTexture);
+      target = pmrem.fromEquirectangular(texture);
     } finally {
       pmrem.dispose();
     }
-    scene.background = skyTexture;
-    scene.environment = skyTarget.texture;
-    scene.environmentIntensity = 0.55;
-    skyKey = palette.sky;
+    const sky = { texture, target };
+    skies.set(palette.sky, sky);
+    return sky;
+  }
+
+  function updateSky(settings, transition, ghost) {
+    scene.background = background;
+    if (!settings.hdri) {
+      if (skies.size) clearSky();
+      return;
+    }
+    const from = getSky(ghost ? GHOST_DISTRICT : DISTRICTS[transition.from]);
+    const to = getSky(ghost ? GHOST_DISTRICT : DISTRICTS[transition.to]);
+    const mix = ghost ? 0 : transition.mix;
+    if (!skyDome) {
+      // Blend the actual HDR textures continuously on a camera-centred sky
+      // sphere. The reflection environment fades through the midpoint rather
+      // than swapping at full intensity. PMREMs are cached per district.
+      const material = new THREE.ShaderMaterial({
+        uniforms: { skyA: { value: null }, skyB: { value: null }, skyMix: { value: 0 } },
+        side: THREE.BackSide,
+        depthWrite: false,
+        depthTest: false,
+        vertexShader: `
+          varying vec3 vDirection;
+          void main() {
+            vDirection = position;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D skyA;
+          uniform sampler2D skyB;
+          uniform float skyMix;
+          varying vec3 vDirection;
+          void main() {
+            vec3 d = normalize(vDirection);
+            vec2 uv = vec2(atan(d.z, d.x) / 6.28318530718 + 0.5, asin(clamp(d.y, -1.0, 1.0)) / 3.14159265359 + 0.5);
+            gl_FragColor = vec4(mix(texture2D(skyA, uv).rgb, texture2D(skyB, uv).rgb, skyMix), 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }
+        `,
+      });
+      skyDome = new THREE.Mesh(new THREE.SphereGeometry(145, 24, 16), material);
+      skyDome.frustumCulled = false;
+      skyDome.renderOrder = -1000;
+      scene.add(skyDome);
+    }
+    skyDome.position.copy(camera.position);
+    skyDome.material.uniforms.skyA.value = from.texture;
+    skyDome.material.uniforms.skyB.value = to.texture;
+    skyDome.material.uniforms.skyMix.value = mix;
+    scene.environment = (mix < 0.5 ? from : to).target.texture;
+    scene.environmentIntensity = from === to ? 0.55 : 0.55 * Math.min(1, Math.abs(mix - 0.5) * 5);
   }
 
   function dropTerrain(group) {
@@ -292,7 +347,7 @@ export function createGraphicsEffects(renderer, scene, camera) {
     }
     const active = new Set();
     for (const [index, chunk] of chunks) {
-      const palette = ghost ? GHOST_DISTRICT : DISTRICTS[chunk.p?.stage.theme ?? 0];
+      const palette = districtPalette((index + 0.5) * LENGTH, ghost);
       const bridge = isBridge(index, chunk.p);
       active.add(chunk.group);
       if (terrain.has(chunk.group)) continue;
@@ -386,10 +441,10 @@ export function createGraphicsEffects(renderer, scene, camera) {
     fog.material.uniforms.tint.value.set(palette.fog);
   }
 
-  function render(settings, { chunks, palette, ghost, speed, moving, reduced, blend }) {
+  function render(settings, { chunks, palette, transition, ghost, speed, moving, reduced, blend }) {
     background.lerp(skyColor.set(palette.sky), blend);
     if (last.clearcoat !== settings.clearcoat) setTrainClearcoat(settings.clearcoat);
-    updateSky(settings, palette);
+    updateSky(settings, transition, ghost);
     updateTerrain(settings, chunks, ghost);
     updateReflection(settings, chunks);
     updateFog(settings, palette);
