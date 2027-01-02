@@ -29,7 +29,12 @@ import {
 import { recordCamera, recordParticles } from './record.mjs';
 import { createTrainModel, animateTrainModel, TRAFFIC_MODELS } from './trainModels.mjs';
 
-import { buildScenery, districtPalette, DISTRICTS as PALETTES, GHOST_DISTRICT } from './scenery.mjs';
+import {
+  buildScenery,
+  districtPalette,
+  DISTRICTS as PALETTES,
+  GHOST_DISTRICT,
+} from './scenery.mjs';
 const noise = (i, j = 0, k = 0) => {
   const n = Math.sin(i * 127.13 + j * 311.77 + k * 74.21) * 43758.5453;
   return n - Math.floor(n);
@@ -940,7 +945,11 @@ export function createWorldRenderer(
               fov: 51,
               overview: false,
             }
-        : cameraPlan(run, aspect, motionQuery.matches && cinematic() !== 'overhead' ? 'steady' : cinematic());
+        : cameraPlan(
+            run,
+            aspect,
+            motionQuery.matches && cinematic() !== 'overhead' ? 'steady' : cinematic(),
+          );
       if (recordAge >= 0 && !wreck)
         plan = recordCamera(
           run,

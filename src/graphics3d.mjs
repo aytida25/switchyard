@@ -309,8 +309,7 @@ export function createGraphicsEffects(renderer, scene, camera) {
     skyDome.material.uniforms.skyB.value = to.texture;
     skyDome.material.uniforms.skyMix.value = mix;
     scene.environment = (mix < 0.5 ? from : to).target.texture;
-    scene.environmentIntensity =
-      from === to ? 0.55 : 0.55 * Math.min(1, Math.abs(mix - 0.5) * 5);
+    scene.environmentIntensity = from === to ? 0.55 : 0.55 * Math.min(1, Math.abs(mix - 0.5) * 5);
   }
 
   function dropTerrain(group) {

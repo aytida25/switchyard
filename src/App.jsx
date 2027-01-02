@@ -152,7 +152,7 @@ function Hud({ state, pause, toggleCamera, cinematic, rendererMode }) {
                 <path d="m16 10 5-3v10l-5-3" />
               </Icon>
               <small>
-                {({ dynamic: 'DYN', cinematic: 'CINE', steady: 'FIX', overhead: 'TOP' })[cinematic]}
+                {{ dynamic: 'DYN', cinematic: 'CINE', steady: 'FIX', overhead: 'TOP' }[cinematic]}
               </small>
             </button>
           )}

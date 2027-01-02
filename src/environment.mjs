@@ -30,7 +30,9 @@ export function mixHex(a, b, mix) {
   for (let i = 0; i < from.length; i += 2) {
     const x = parseInt(from.slice(i, i + 2), 16);
     const y = parseInt(to.slice(i, i + 2), 16);
-    color += Math.round(x + (y - x) * mix).toString(16).padStart(2, '0');
+    color += Math.round(x + (y - x) * mix)
+      .toString(16)
+      .padStart(2, '0');
   }
   return color;
 }

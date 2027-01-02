@@ -839,7 +839,15 @@ export function createCanvasRenderer(canvas, { graphics = () => ({ particles: tr
       previous = [cx, cy];
     }
     line(x, y, wx, wy, '#283d2c', Math.max(2, sx * 0.15));
-    engine(wx, wy, w * 0.92, h * 0.79, angle(run.d - CONSIST_OFFSETS[1]) + (wPose?.wagon.yaw ?? 0), false, true);
+    engine(
+      wx,
+      wy,
+      w * 0.92,
+      h * 0.79,
+      angle(run.d - CONSIST_OFFSETS[1]) + (wPose?.wagon.yaw ?? 0),
+      false,
+      true,
+    );
     if (!run.dead && !reduced.matches && graphics().particles) {
       const t = (decorativeTime * 2.3) % 1;
       circle(
