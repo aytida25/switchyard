@@ -38,6 +38,12 @@ The game simulation and rendering run in the browser. Local preview needs no bac
 
 Choose Tap or Swipe for mobile in Settings. Swipe left or right selects a branch; Tap toggles it. On PC, click, press Space, or use the arrow keys. During play, the left HUD shows the level and pace, the centre shows distance in km, the distance best, and earned points, and the right shows camera and pause. A world unit equals ten metres of forward distance. Distance is independent of junction and bonus points. Historical point rankings are preserved; the new distance leaderboard starts with verified new submissions. Sound effects and music can be adjusted in Pause.
 
+## Presentation
+
+District lighting, fog, ground colours, and optional HDRI skies blend over four track sections. The Overhead camera mode offers a closer top-down view and automatically pulls out for upcoming junctions. The player locomotive pulls four connected coaches along the actual rail route. The additional coaches are visual only, retaining the existing two-body collision and ranked replay rules.
+
+The 3D rolling stock uses [Kenney Train Kit 1.1](https://kenney.nl/assets/train-kit), CC0 licensed. The models are bundled locally, loaded on demand, and fall back to the existing procedural models if unavailable. See `public/models/kenney/LICENSE.txt` and `manifest.json` for the license and verified asset provenance. Existing shop names, prices, and unlocks are unchanged.
+
 ## Versions
 
 `main` and `game/rail` contain the rail game. The other playable versions are preserved on `game/classic`, `game/3d`, and `game/traffic`.

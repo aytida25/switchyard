@@ -1,0 +1,82 @@
+{
+  "publisher": "Kenney",
+  "pack": "Train Kit 1.1",
+  "license": "CC0-1.0",
+  "source": "https://kenney.nl/assets/train-kit",
+  "reference": "https://github.com/series-ai/jam-ready-assets/tree/main/kenney-train-kit/3D/vehicles-racing",
+  "mirror": "https://github.com/lucthesloth/KinectGame/tree/main/assets/models/train-kit",
+  "models": [
+    {
+      "file": "train-diesel-a.glb",
+      "sha256": "20c6c7c23c005e8cda1c1e922473c0fc9c93fc7c1d1bc5a637d640424f811cc3",
+      "bytes": 156432,
+      "gitBlob": "8e0114aa41adae773ff5d8759844b7e06bc79924"
+    },
+    {
+      "file": "train-carriage-box.glb",
+      "sha256": "6b594f3f7ef779879043219e2ee79eb37523427e2100855296a0c9662b36689c",
+      "bytes": 98768,
+      "gitBlob": "a77562a364392c02dbb2f41c6cbbb349a4af0180"
+    },
+    {
+      "file": "train-diesel-box-a.glb",
+      "sha256": "396a7d723d748efb249f16083e9ec5bf9a017a4eab3ed16a30facd3faea8d4b1",
+      "bytes": 156056,
+      "gitBlob": "4b919cbc325bebd3f6b57f46d1d0e50391421471"
+    },
+    {
+      "file": "train-carriage-container-red.glb",
+      "sha256": "c210aff0fc5d4ee92446b1fdc24ad502df4eabda639c29cc88dd6e64b5abe111",
+      "bytes": 116192,
+      "gitBlob": "4b7d9aac91a4b82470814be38a5a61afcae5b95f"
+    },
+    {
+      "file": "train-electric-city-a.glb",
+      "sha256": "9f63a93e65e530982bf5ac3ad15b3c9f3b2608561b3773164d970c67bd2272bd",
+      "bytes": 104168,
+      "gitBlob": "fdc04a5a65e09517750f325ca0afc7613ce7b7c9"
+    },
+    {
+      "file": "train-electric-city-b.glb",
+      "sha256": "b22ab193904eb78868ffdf1cca12a938ec63f30c1c573f22f030537bc4615361",
+      "bytes": 135720,
+      "gitBlob": "d9344525a438f9f5d0d389b06e4613fc01cee6be"
+    },
+    {
+      "file": "train-electric-bullet-a.glb",
+      "sha256": "523bba3b09d7e6c30d4040316f3f8ecaf8441943cbca82855769438c40c3b2c0",
+      "bytes": 114608,
+      "gitBlob": "6239605ac54a43a5fed5677749c3952b3adb157f"
+    },
+    {
+      "file": "train-electric-bullet-b.glb",
+      "sha256": "471759f93fe13e2abe27dba78e23adadea3d73a83bc7641b27154baf6a5eb4bf",
+      "bytes": 125828,
+      "gitBlob": "a1f0aadf87495ac7733d00c4b5658ba78bd967af"
+    },
+    {
+      "file": "train-locomotive-a.glb",
+      "sha256": "8dfe9d20667c1534652286149fb0e1639ff48975a4187d3ad2fd956add0bba2a",
+      "bytes": 154620,
+      "gitBlob": "2fe79483b895c50ae2122791531abb31878b657b"
+    },
+    {
+      "file": "train-locomotive-passenger-a.glb",
+      "sha256": "fc4eddc8056dd838747fa5cc4a2aae7f94379c00d202d2048461573887e371f3",
+      "bytes": 119852,
+      "gitBlob": "406f557d63bf05146629a9a4751cd9263e2783ae"
+    },
+    {
+      "file": "train-locomotive-b.glb",
+      "sha256": "ed82b635fa1dedd8017e40442a88cc8e2f05362f696a7c8b6e516db9037f8450",
+      "bytes": 142648,
+      "gitBlob": "01a75b554e110ac6ee4595bbcf0efa9623afd6f3"
+    },
+    {
+      "file": "train-locomotive-passenger-b.glb",
+      "sha256": "874203faec1a078fdf88ee202ecdf9bc007867dc5f432e840329fae1d769e779",
+      "bytes": 129056,
+      "gitBlob": "fcb57c3d48165138f1bb0586a981ace12d3183e7"
+    }
+  ]
+}

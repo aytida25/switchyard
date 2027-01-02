@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { createGraphicsEffects } from './graphics3d.mjs';
+import { createImportedFleet } from './importedFleet.mjs';
+import { CONSIST_OFFSETS } from './consist.mjs';
+import { districtTransition } from './environment.mjs';
 import { DEFAULT_GRAPHICS } from './graphicsSettings.mjs';
 import {
   LENGTH,
@@ -26,7 +29,7 @@ import {
 import { recordCamera, recordParticles } from './record.mjs';
 import { createTrainModel, animateTrainModel, TRAFFIC_MODELS } from './trainModels.mjs';
 
-import { buildScenery, DISTRICTS as PALETTES, GHOST_DISTRICT } from './scenery.mjs';
+import { buildScenery, districtPalette, DISTRICTS as PALETTES, GHOST_DISTRICT } from './scenery.mjs';
 const noise = (i, j = 0, k = 0) => {
   const n = Math.sin(i * 127.13 + j * 311.77 + k * 74.21) * 43758.5453;
   return n - Math.floor(n);
@@ -378,6 +381,7 @@ export function createWorldRenderer(
   let renderer,
     observer,
     effects,
+    fleet,
     scene,
     sun,
     disposed = false,
@@ -395,6 +399,7 @@ export function createWorldRenderer(
   }
   function trackResources(group) {
     group.traverse((object) => {
+      if (object.userData.importedAsset) return;
       if (object.isInstancedMesh) trackResource(object);
       trackResource(object.geometry);
       for (const material of [].concat(object.material || [])) {
@@ -411,6 +416,7 @@ export function createWorldRenderer(
     effects?.dispose();
     if (scene) trackResources(scene);
     for (const resource of resources) resource.dispose();
+    fleet?.dispose();
     sun?.shadow.dispose();
     renderer?.dispose();
     canvas.remove();
@@ -438,6 +444,7 @@ export function createWorldRenderer(
     scene.background = color(PALETTES[0].sky);
     scene.fog = new THREE.Fog(PALETTES[0].fog, 40, 114);
     effects = createGraphicsEffects(renderer, scene, camera);
+    fleet = createImportedFleet();
     const hemi = new THREE.HemisphereLight('#d0edff', '#78926a', 1.65);
     sun = new THREE.DirectionalLight('#ffe4b0', 2.35);
     sun.position.set(-23, 36, 12);
@@ -466,10 +473,35 @@ export function createWorldRenderer(
       return group;
     }
 
+    function playerConsist(kind) {
+      return CONSIST_OFFSETS.map((_, i) => castTrain(createTrainModel(kind, { car: i > 0 })));
+    }
     let trainKind = 'golden',
-      train = castTrain(createTrainModel()),
-      wagon = castTrain(createTrainModel('golden', { car: true }));
-    scene.add(train, wagon);
+      consist = playerConsist(trainKind);
+    scene.add(...consist);
+    const couplerMaterial = new THREE.MeshStandardMaterial({ color: '#394247', roughness: 0.72 });
+    const couplers = CONSIST_OFFSETS.slice(1).map(() => {
+      const coupler = new THREE.Mesh(shared.cylinder, couplerMaterial);
+      scene.add(coupler);
+      return coupler;
+    });
+    const couplingAxis = new THREE.Vector3(0, 1, 0);
+    const couplingStart = new THREE.Vector3();
+    const couplingEnd = new THREE.Vector3();
+    const couplingDirection = new THREE.Vector3();
+    function drawCouplers() {
+      for (let i = 0; i < couplers.length; i++) {
+        const front = consist[i];
+        const rear = consist[i + 1];
+        couplingStart.set(0, 0.39, 1.5).applyEuler(front.rotation).add(front.position);
+        couplingEnd.set(0, 0.39, -1.5).applyEuler(rear.rotation).add(rear.position);
+        const coupler = couplers[i];
+        couplingDirection.subVectors(couplingEnd, couplingStart);
+        coupler.position.copy(couplingStart).addScaledVector(couplingDirection, 0.5);
+        coupler.scale.set(0.13, Math.max(0.025, couplingDirection.length()), 0.13);
+        coupler.quaternion.setFromUnitVectors(couplingAxis, couplingDirection.normalize());
+      }
+    }
     const shadowMaterial = new THREE.MeshBasicMaterial({
       color: '#20352b',
       transparent: true,
@@ -477,10 +509,7 @@ export function createWorldRenderer(
       depthWrite: false,
     });
     const shadowGeo = new THREE.CircleGeometry(1, 24);
-    const shadows = [
-      new THREE.Mesh(shadowGeo, shadowMaterial),
-      new THREE.Mesh(shadowGeo, shadowMaterial),
-    ];
+    const shadows = CONSIST_OFFSETS.map(() => new THREE.Mesh(shadowGeo, shadowMaterial));
     for (const s of shadows) {
       s.rotation.x = -Math.PI / 2;
       s.scale.set(1.25, 1.9, 1);
@@ -689,15 +718,14 @@ export function createWorldRenderer(
     function draw(run, mode, time, dt, crashAge = 0, recordAge = -1) {
       if (disposed) return;
       const settings = graphics();
+      fleet.setClearcoat(settings.clearcoat);
       if (mode !== 'paused') decorativeTime += Math.max(0, dt);
       if ((run.trainModel ?? 'golden') !== trainKind) {
-        scene.remove(train, wagon);
+        scene.remove(...consist);
         trainKind = run.trainModel ?? 'golden';
-        train = castTrain(createTrainModel(trainKind));
-        wagon = castTrain(createTrainModel(trainKind, { car: true }));
-        scene.add(train, wagon);
-        trackResources(train);
-        trackResources(wagon);
+        consist = playerConsist(trainKind);
+        scene.add(...consist);
+        for (const car of consist) trackResources(car);
       }
       if (seed !== run.seed || ghostTheme !== run.invincible || trialRoute !== run.trialRoute) {
         clearChunks();
@@ -741,6 +769,7 @@ export function createWorldRenderer(
             const ghost = run.ghostWrecks?.[i];
             const { position } = crossing(gate, ghost?.time ?? run.time);
             crossingTrain.position.x = railX(gate.check, gate.risk, gate) + position;
+            fleet.apply(crossingTrain, -position);
             animateTrainModel(
               crossingTrain,
               -position,
@@ -808,6 +837,7 @@ export function createWorldRenderer(
             pitch = Math.atan2(after.y - before.y, Math.hypot(0.24, after.x - before.x));
           obj.position.set(here.x, here.y + 0.22, run.d - d);
           obj.rotation.set(-pitch, Math.PI + yaw, 0, 'YXZ');
+          fleet.apply(obj, -d);
           animateTrainModel(
             obj,
             -d,
@@ -846,19 +876,31 @@ export function createWorldRenderer(
         shadow.position.set(x, y + 0.08, run.d - z);
         shadow.rotation.z = angle;
       }
-      pose(train, run.d, shadows[0]);
-      pose(wagon, run.d - 3.3, shadows[1]);
-      animateTrainModel(
-        train,
-        run.d,
-        mode === 'ready' ? time : run.time,
-        settings.particles && !motionQuery.matches && !run.dead,
-      );
-      animateTrainModel(wagon, run.d - 3.3, run.time, false);
-      if (wreck) {
-        applyWreck(train, wreck.engine, shadows[0]);
-        applyWreck(wagon, wreck.wagon, shadows[1]);
+      let importedCount = 0;
+      for (let i = 0; i < consist.length; i++) {
+        const car = consist[i];
+        const d = run.d - CONSIST_OFFSETS[i];
+        pose(car, d, shadows[i]);
+        if (fleet.apply(car, d)) importedCount++;
+        animateTrainModel(
+          car,
+          d,
+          mode === 'ready' ? time : run.time,
+          i === 0 && settings.particles && !motionQuery.matches && !run.dead,
+        );
+        if (wreck) {
+          const impact = i === 0 ? wreck.engine : wreck.wagon;
+          const fade = i <= 1 ? 1 : 1 / i;
+          applyWreck(
+            car,
+            Object.fromEntries(Object.entries(impact).map(([key, value]) => [key, value * fade])),
+            shadows[i],
+          );
+        }
       }
+      drawCouplers();
+      canvas.dataset.rollingStock = importedCount === consist.length ? 'imported' : 'loading';
+      canvas.dataset.consist = String(consist.length);
       if (settings.particles) {
         drawCrash(run, crashAge);
         drawRecord(run, recordAge);
@@ -879,26 +921,26 @@ export function createWorldRenderer(
       let plan = ready
         ? portrait
           ? {
-              x: 7 + t * 0.6,
-              y: 6.0,
-              z: 9.7,
-              lookX: 0.1,
-              lookY: -1.0,
-              lookZ: -1.8,
-              fov: 59,
+              x: 10 + t * 0.6,
+              y: 9,
+              z: 17.5,
+              lookX: 0,
+              lookY: 0.4,
+              lookZ: 5.2,
+              fov: 55,
               overview: false,
             }
           : {
-              x: 10.5 + t * 1.1,
-              y: 6.1,
-              z: 11.7,
-              lookX: -4.6,
+              x: 14.5 + t * 1.1,
+              y: 8.2,
+              z: 19,
+              lookX: -2,
               lookY: 0.7,
-              lookZ: -2.3,
+              lookZ: 5.2,
               fov: 51,
               overview: false,
             }
-        : cameraPlan(run, aspect, motionQuery.matches ? 'steady' : cinematic());
+        : cameraPlan(run, aspect, motionQuery.matches && cinematic() !== 'overhead' ? 'steady' : cinematic());
       if (recordAge >= 0 && !wreck)
         plan = recordCamera(
           run,
@@ -936,10 +978,11 @@ export function createWorldRenderer(
       camera.fov = first ? plan.fov : THREE.MathUtils.lerp(camera.fov, plan.fov, alpha);
       camera.updateProjectionMatrix();
       const pulse = motionQuery.matches ? 0 : (1 + Math.sin(decorativeTime * 0.4)) / 2,
+        transition = districtTransition(run.d),
         pal = run.invincible
           ? { ...GHOST_DISTRICT, fill: 1.25 + pulse * 0.35 }
-          : PALETTES[run.stage % 4],
-        blend = first ? 1 : 1 - Math.exp(-Math.max(0, dt) * 0.78);
+          : districtPalette(run.d),
+        blend = first ? 1 : 1 - Math.exp(-Math.max(0, dt) * 1.5);
       scene.fog.color.lerp(targetColor.set(pal.fog), blend);
       hemi.color.lerp(targetColor.set(pal.ambient), blend);
       hemi.groundColor.lerp(targetColor.set(pal.ground), blend);
@@ -978,6 +1021,7 @@ export function createWorldRenderer(
       effects.render(settings, {
         chunks,
         palette: pal,
+        transition,
         ghost: run.invincible,
         speed: run.speed,
         moving: mode === 'running',

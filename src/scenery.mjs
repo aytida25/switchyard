@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { LENGTH } from './simulation.mjs';
+import { districtTransition, mixPalette } from './environment.mjs';
 
 // Four original, deliberately readable miniature railway districts.
 // Scene decoration is kept beyond the route envelope; no collision geometry
@@ -85,6 +87,12 @@ export const GHOST_DISTRICT = {
   fill: 1.45,
   exposure: 1.05,
 };
+export function districtPalette(distance, ghost = false) {
+  if (ghost) return GHOST_DISTRICT;
+  const { from, to, mix } = districtTransition(distance);
+  return mixPalette(DISTRICTS[from], DISTRICTS[to], mix);
+}
+
 const geo = {
   box: new THREE.BoxGeometry(1, 1, 1),
   cone: new THREE.ConeGeometry(1, 1, 7),
@@ -254,17 +262,26 @@ function tower(b, x, z, h, r, k) {
 }
 export function buildScenery(group, index, p, seed = 1, ghost = false) {
   const theme = p?.stage.theme ?? 0,
-    pal = ghost ? GHOST_DISTRICT : DISTRICTS[theme],
+    pal = districtPalette((index + 0.5) * LENGTH, ghost),
     r = rng(index, seed);
   const bridge = theme === 2 || (theme === 0 && index >= 4 && index % 5 === 4),
     b = batch();
   // Wide base under both branches. Canyon sections retain the original 20-unit deck.
-  b.box(pal.earth, 0, -0.51, -13, bridge ? 20 : 78, 1, 26.02);
+  // Longitudinal strips ease the terrain palette through both sides of a
+  // district boundary rather than changing every ground colour at once.
+  for (let j = 0; j < 8; j++) {
+    const d = ((j + 0.5) * LENGTH) / 8;
+    const shade = districtPalette(index * LENGTH + d, ghost);
+    b.box(shade.earth, 0, -0.51, -d, bridge ? 20 : 78, 1, LENGTH / 8 + 0.005);
+    if (bridge) {
+      b.box(shade.water, 0, -4.86, -d, 78, 0.3, LENGTH / 8 + 0.005);
+      for (const side of [-1, 1])
+        b.box(shade.earth, side * 25, -0.26, -d, 21, 0.53, LENGTH / 8 + 0.005);
+    }
+  }
   if (bridge) {
-    b.box(pal.water, 0, -4.86, -13, 78, 0.3, 26.02);
     for (const side of [-1, 1]) {
       b.box(pal.edge, side * 25, -2.1, -13, 21, 3.7, 26.02);
-      b.box(pal.earth, side * 25, -0.26, -13, 21, 0.53, 26.02);
       for (let j = 0; j < 6; j++) {
         const z = -2 - j * 4.35,
           xx = side * (15.1 + r() * 2);

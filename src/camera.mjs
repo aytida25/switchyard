@@ -5,7 +5,7 @@ const smooth = (v) => {
   return v * v * (3 - 2 * v);
 };
 /**
- * Steady, dynamic (default), cinematic. Scenic motion only when the player
+ * Steady, dynamic (default), cinematic, overhead. Scenic motion only when the player
  * selected the verified clear path, and only while the next decision remains
  * well outside the 1.3-second restore buffer.
  */
@@ -29,6 +29,24 @@ export function cameraPlan(run, aspect, mode = 'dynamic') {
   const side = p?.hazard ? -p.hazard : i % 2 === 0 ? 1 : -1;
   const x = trainX(run),
     y = trainY(run);
+  if (mode === 'overhead') {
+    // Near-overhead framing fills more of the screen with rolling stock;
+    // pull out with speed and before decisions so both branches stay readable.
+    const urgency = smooth((buffer + 6 - ahead) / 8);
+    const speedLift = Math.max(0, run.speed - 8) * 0.35;
+    return {
+      x: x * 0.35,
+      y: 16.2 + portrait * 10 + y * 0.5 + urgency * 3.5 + speedLift,
+      z: 5 + portrait * 2.5,
+      lookX: x * 0.12,
+      lookY: y * 0.3,
+      lookZ: -5.8 - urgency * 4 - speedLift * 0.4,
+      fov: 61 + portrait * 8,
+      scenic: 0,
+      angle: 0,
+      overview: true,
+    };
+  }
   const base = {
     x: x * 0.22,
     y: 18 + portrait * 10 + y * 0.45,
