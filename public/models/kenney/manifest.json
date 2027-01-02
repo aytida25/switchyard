@@ -78,5 +78,13 @@
       "bytes": 129056,
       "gitBlob": "fcb57c3d48165138f1bb0586a981ace12d3183e7"
     }
+  ],
+  "textures": [
+    {
+      "file": "Textures/colormap.png",
+      "sha256": "e264660f3fc9ecbd642bdb7fb7b7dc10755a061560a66651baf48274c729af09",
+      "bytes": 12684,
+      "gitBlob": "356a686ff11ae91e3c6fbaa1ff33b0a9fec21f88"
+    }
   ]
 }
