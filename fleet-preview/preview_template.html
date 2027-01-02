@@ -106,7 +106,19 @@ const spacing=5.32,offsets=[0,spacing,2*spacing,3*spacing,4*spacing];let selecte
 function aspect(){return canvas.width/canvas.height}
 function resize(){const rect=canvas.getBoundingClientRect(),dpi=Math.min(window.devicePixelRatio||1,1.6);const w=Math.max(1,Math.round(rect.width*dpi)),h=Math.max(1,Math.round(rect.height*dpi));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}}
 function camera(){const a=aspect();
- if(mode==='garage'){const target=close?[0,.9,1.0]:[0,.85,10.55],dist=(close?(a<.9?10.0:7.7):(a<.9?30.2:27.6))*zoom;const ang=a<.9?yaw*.72:yaw;return {eye:add(target,[dist*Math.sin(ang)*Math.cos(elevation),dist*Math.sin(elevation),-dist*Math.cos(ang)*Math.cos(elevation)]),look:target,fov:close?rad(42):rad(47)}}
+ if(mode==='garage'){
+  // Fit the real consist's bounding corners to both horizontal and vertical FOV.
+  // Portrait screens otherwise crop the locomotive as it approaches the camera.
+  const target=close?[0,1.03,0]:[0,1.03,10.64],ang=a<.9?yaw*.46:yaw,fov=close?rad(42):rad(47);
+  const axis=[Math.sin(ang)*Math.cos(elevation),Math.sin(elevation),-Math.cos(ang)*Math.cos(elevation)],right=norm(cross([0,1,0],axis)),up=cross(axis,right);
+  const tangent=Math.tan(fov/2),zMax=close?2.65:23.93;let fit=0;
+  for(const x of [-.90,.90])for(const y of [.28,2.81])for(const z of [-2.65,zMax]){
+    const corner=sub([x,y,z],target),depth=dot(axis,corner);
+    fit=Math.max(fit,depth+Math.abs(dot(right,corner))/(tangent*a*.82),depth+Math.abs(dot(up,corner))/(tangent*.76));
+  }
+  const dist=Math.max(fit,close?(a<.9?10.8:8.1):(a<.9?29:23))*zoom;
+  return {eye:add(target,mul(axis,dist)),look:target,fov};
+ }
  const plan=planCamera(run,a,following?'overhead':'dynamic');return {eye:[plan.x,plan.y+(following?2.8:3.2),plan.z+(following?2.5:3.5)],look:[plan.lookX,plan.lookY,plan.lookZ+(following?3.5:1.8)],fov:rad(plan.fov)}
 }
 function light(){const [ground,grass,sky,fog,sun,ambient]=palettes[mode==='drive'?sim.stageAt(Math.floor(run.d/sim.LENGTH)).theme:0];const sunRGB=fromHex(sun),skyRGB=fromHex(ambient),fogRGB=fromHex(sky).map(x=>Math.pow(x,1/2.2));gl.clearColor(...fogRGB,1);gl.uniform3fv(uniforms.uSun,sunRGB.map(x=>x*1.05));gl.uniform3fv(uniforms.uSky,skyRGB.map(x=>x*1.30));gl.uniform3fv(uniforms.uFog,fogRGB);gl.uniform1f(uniforms.uFogAmount,mode==='drive'?1:0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)}
