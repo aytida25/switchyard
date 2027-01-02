@@ -12,7 +12,7 @@ test('all graphics settings are optional, persistent and resettable in fallback 
   });
   await page.setViewportSize({ width: 390, height: 650 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Graphics', exact: true }).click();
   await expect(page.getByText('2D mode: only particles apply.', { exact: false })).toBeVisible();
   for (const [key, label] of GRAPHICS_OPTIONS) {
@@ -21,7 +21,7 @@ test('all graphics settings are optional, persistent and resettable in fallback 
     await toggle.click();
   }
   await page.reload();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Graphics', exact: true }).click();
   for (const [key, label] of GRAPHICS_OPTIONS) {
     await expect(page.getByRole('switch', { name: label, exact: true })).toHaveAttribute(
@@ -72,7 +72,7 @@ test('all optional 3D effects render together and can be disabled without losing
     .evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Graphics', exact: true }).click();
   await expect(page.getByRole('switch', { name: 'Ambient occlusion' })).toHaveAttribute(
     'aria-checked',
