@@ -16,6 +16,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: python3 fleet-preview/package_preview.py
+      - run: node fleet-preview/check_coupling.mjs
       - name: Verify actual model preview in Chromium
         run: |
           mkdir -p fleet-preview/renders
